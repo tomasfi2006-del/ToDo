@@ -28,16 +28,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The same build Visual Studio and `dotnet run` do (packaged, MSIX tooling on).
-      - name: Build (packaged)
-        run: dotnet build Teta.csproj -c Release -p:Platform=x64
+      # Release turns on PublishTrimmed, which needs a self-contained app. Locally that comes
+      # from Properties/PublishProfiles/*.pubxml, which .gitignore keeps out of the repo.
+      - name: Build (packaged, as Visual Studio does)
+        run: dotnet build Teta.csproj -c Release -p:Platform=x64 -p:SelfContained=true
 
-      # An unpackaged, self-contained copy that runs on the runner without installing anything.
+      # An unpackaged copy that runs on the runner without installing anything.
       # Clean first: the generated files from the packaged build must not leak into this one.
       - name: Build (unpackaged, for the smoke run)
         run: |
           git clean -xdfq
-          dotnet build Teta.csproj -c Release -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o smoke
+          dotnet build Teta.csproj -c Release -p:Platform=x64 -p:SelfContained=true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o smoke
 
       - name: Smoke run (start, create a task, restart)
         shell: pwsh
