@@ -1,0 +1,56 @@
+using System.Text.Json.Serialization;
+
+namespace Teta.Persistence;
+
+// The shape of teta.json. Version 0 (before "SchemaVersion" existed) used the same names,
+// with timestamps for dates and "DayPart" for the time of day; TodoRepository reads both.
+// Enums and dates are strings here so an unexpected value can't make the whole file unreadable.
+
+public sealed class StoreData
+{
+    public int SchemaVersion { get; set; }
+    public List<ProjectData>? Projects { get; set; } = [];
+    public List<TodoData>? Items { get; set; } = [];
+}
+
+public sealed class ProjectData
+{
+    public Guid Id { get; set; }
+    public string? Name { get; set; }
+}
+
+public sealed class TodoData
+{
+    public Guid Id { get; set; }
+    public DateTimeOffset? CreatedAt { get; set; }
+    public string? Title { get; set; }
+    public string? Notes { get; set; }
+    public string? When { get; set; }
+    public bool IsEvening { get; set; }
+
+    /// <summary>Version 0 only: "Morning", "Afternoon" or "Evening".</summary>
+    public string? DayPart { get; set; }
+
+    /// <summary>"yyyy-MM-dd" (version 0: a timestamp).</summary>
+    public string? ScheduledDate { get; set; }
+
+    /// <summary>"yyyy-MM-dd" (version 0: a timestamp).</summary>
+    public string? Deadline { get; set; }
+
+    public string? Tags { get; set; }
+    public bool IsDone { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public bool IsTrashed { get; set; }
+    public Guid? ProjectId { get; set; }
+    public List<ChecklistData>? Checklist { get; set; }
+}
+
+public sealed class ChecklistData
+{
+    public string? Text { get; set; }
+    public bool IsDone { get; set; }
+}
+
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
+[JsonSerializable(typeof(StoreData))]
+internal sealed partial class StoreJsonContext : JsonSerializerContext;

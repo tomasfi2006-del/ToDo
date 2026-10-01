@@ -1,0 +1,196 @@
+using Teta.Models;
+using Teta.Tasks;
+
+namespace Teta.Tests;
+
+public class TaskDraftTests
+{
+    private static readonly DateOnly Today = new(2026, 10, 1);
+    private static readonly DateTimeOffset Now = new(2026, 10, 1, 9, 30, 0, TimeSpan.FromHours(1));
+
+    private static TodoItem Create(TaskDraft draft)
+    {
+        var item = draft.TryCreate(Today, Now, out var problem);
+        Assert.Equal(DraftProblem.None, problem);
+        return Assert.IsType<TodoItem>(item);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\r\n")]
+    public void A_title_is_required(string title)
+    {
+        var draft = new TaskDraft { Title = title };
+
+        Assert.Null(draft.TryCreate(Today, Now, out var problem));
+        Assert.Equal(DraftProblem.MissingTitle, problem);
+    }
+
+    [Fact]
+    public void The_title_is_trimmed_and_kept_on_one_line()
+    {
+        var item = Create(new TaskDraft { Title = "  Comprar pão\r\n e leite  " });
+
+        Assert.Equal("Comprar pão e leite", item.Title);
+    }
+
+    [Fact]
+    public void Urls_and_hash_numbers_in_the_title_are_left_alone()
+    {
+        var item = Create(new TaskDraft { Title = "Ver https://example.com // e o issue #42" });
+
+        Assert.Equal("Ver https://example.com // e o issue #42", item.Title);
+        Assert.Equal("", item.Notes);
+        Assert.Equal("", item.Tags);
+    }
+
+    [Fact]
+    public void Titles_over_the_limit_are_refused()
+    {
+        var draft = new TaskDraft { Title = new string('a', TaskDraft.MaxTitleLength + 1) };
+
+        Assert.Equal(DraftProblem.TitleTooLong, draft.Check(Today));
+        draft.Title = new string('a', TaskDraft.MaxTitleLength);
+        Assert.Equal(DraftProblem.None, draft.Check(Today));
+    }
+
+    [Fact]
+    public void Everything_typed_ends_up_on_the_task()
+    {
+        var draft = new TaskDraft
+        {
+            Title = "Preparar a reunião",
+            Notes = "  Levar o portátil.\n",
+            Tags = "trabalho, #casa ##Casa",
+            Deadline = Today.AddDays(3),
+        };
+        draft.Checklist.Add(new DraftChecklistItem("  Slides "));
+        draft.Checklist.Add(new DraftChecklistItem("   "));
+        draft.Checklist.Add(new DraftChecklistItem("Agenda"));
+
+        var item = Create(draft);
+
+        Assert.Equal("Levar o portátil.", item.Notes);
+        Assert.Equal("#trabalho #casa", item.Tags);
+        Assert.Equal(Today.AddDays(3), item.Deadline);
+        Assert.Equal(["Slides", "Agenda"], item.Checklist.Select(c => c.Text));
+        Assert.All(item.Checklist, c => Assert.False(c.IsDone));
+        Assert.Equal(Now, item.CreatedAt);
+        Assert.False(item.IsDone);
+        Assert.False(item.IsTrashed);
+    }
+
+    [Theory]
+    [InlineData(WhenChoice.Inbox, WhenKind.Inbox, false, null)]
+    [InlineData(WhenChoice.Today, WhenKind.Today, false, null)]
+    [InlineData(WhenChoice.Evening, WhenKind.Today, true, null)]
+    [InlineData(WhenChoice.Tomorrow, WhenKind.Upcoming, false, 1)]
+    [InlineData(WhenChoice.Anytime, WhenKind.Anytime, false, null)]
+    [InlineData(WhenChoice.Someday, WhenKind.Someday, false, null)]
+    public void When_choices_map_to_lists(WhenChoice choice, WhenKind when, bool evening, int? daysAhead)
+    {
+        var item = Create(new TaskDraft { Title = "x", When = choice });
+
+        Assert.Equal(when, item.When);
+        Assert.Equal(evening, item.IsEvening);
+        Assert.Equal(daysAhead is { } d ? Today.AddDays(d) : null, item.ScheduledDate);
+    }
+
+    [Fact]
+    public void A_picked_date_schedules_the_task()
+    {
+        var item = Create(new TaskDraft { Title = "x", When = WhenChoice.Date, Date = Today.AddDays(9) });
+
+        Assert.Equal(WhenKind.Upcoming, item.When);
+        Assert.Equal(Today.AddDays(9), item.ScheduledDate);
+    }
+
+    [Fact]
+    public void Picking_today_puts_the_task_in_today()
+    {
+        var item = Create(new TaskDraft { Title = "x", When = WhenChoice.Date, Date = Today });
+
+        Assert.Equal(WhenKind.Today, item.When);
+        Assert.Null(item.ScheduledDate);
+    }
+
+    [Fact]
+    public void Date_problems_show_even_before_a_title_is_typed()
+    {
+        var draft = new TaskDraft { When = WhenChoice.Date };
+        Assert.Equal(DraftProblem.MissingDate, draft.Check(Today));
+
+        draft.Date = Today.AddDays(-1);
+        Assert.Equal(DraftProblem.DateInPast, draft.Check(Today));
+
+        draft.Date = Today;
+        draft.Deadline = Today.AddDays(-2);
+        Assert.Equal(DraftProblem.DeadlineInPast, draft.Check(Today));
+
+        draft.Deadline = Today;
+        Assert.Equal(DraftProblem.MissingTitle, draft.Check(Today));
+    }
+
+    [Fact]
+    public void A_picked_date_is_ignored_unless_the_date_choice_is_selected()
+    {
+        var item = Create(new TaskDraft { Title = "x", When = WhenChoice.Someday, Date = Today.AddDays(-5) });
+
+        Assert.Equal(WhenKind.Someday, item.When);
+        Assert.Null(item.ScheduledDate);
+    }
+
+    [Fact]
+    public void Clear_empties_everything_and_selects_the_given_choice()
+    {
+        var draft = new TaskDraft { Title = "x", Notes = "n", Tags = "#t", When = WhenChoice.Date, Date = Today, Deadline = Today };
+        draft.Checklist.Add(new DraftChecklistItem("c"));
+        Assert.True(draft.IsDirty);
+
+        draft.Clear(WhenChoice.Someday);
+
+        Assert.False(draft.IsDirty);
+        Assert.Equal(WhenChoice.Someday, draft.When);
+        Assert.Empty(draft.Checklist);
+        Assert.Null(draft.Date);
+        Assert.Null(draft.Deadline);
+    }
+
+    [Fact]
+    public void Choosing_when_alone_does_not_make_the_draft_dirty()
+    {
+        Assert.False(new TaskDraft { When = WhenChoice.Evening }.IsDirty);
+        Assert.True(new TaskDraft { Tags = "#a" }.IsDirty);
+    }
+
+    [Theory]
+    [InlineData(ViewKind.Inbox, WhenChoice.Inbox)]
+    [InlineData(ViewKind.Today, WhenChoice.Today)]
+    [InlineData(ViewKind.Upcoming, WhenChoice.Tomorrow)]
+    [InlineData(ViewKind.Anytime, WhenChoice.Anytime)]
+    [InlineData(ViewKind.Someday, WhenChoice.Someday)]
+    [InlineData(ViewKind.Logbook, WhenChoice.Inbox)]
+    [InlineData(ViewKind.Trash, WhenChoice.Inbox)]
+    public void The_default_choice_keeps_the_task_in_the_current_list(ViewKind view, WhenChoice expected)
+    {
+        Assert.Equal(expected, TaskDraft.DefaultFor(view));
+    }
+
+    [Fact]
+    public void A_task_created_with_the_default_choice_shows_in_that_list()
+    {
+        foreach (var view in new[] { ViewKind.Inbox, ViewKind.Today, ViewKind.Upcoming, ViewKind.Anytime, ViewKind.Someday })
+        {
+            var item = Create(new TaskDraft { Title = "x", When = TaskDraft.DefaultFor(view) });
+            Assert.True(TaskViews.Shows(view, item, Today), $"{view}");
+        }
+    }
+
+    [Fact]
+    public void Every_problem_has_a_message()
+    {
+        foreach (var problem in Enum.GetValues<DraftProblem>().Where(p => p != DraftProblem.None))
+            Assert.NotEmpty(TaskDraft.Describe(problem));
+    }
+}

@@ -1,0 +1,257 @@
+using System.Text;
+using Teta.Models;
+using Teta.Persistence;
+
+namespace Teta.Tests;
+
+public sealed class TodoRepositoryTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "teta-tests", Guid.NewGuid().ToString("N"));
+
+    public TodoRepositoryTests() => Directory.CreateDirectory(_folder);
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private string DataFile => Path.Combine(_folder, "teta.json");
+
+    private TodoRepository Repository() => new(DataFile);
+
+    [Fact]
+    public void A_first_run_has_no_file()
+    {
+        var result = Repository().Load();
+
+        Assert.Equal(LoadStatus.Missing, result.Status);
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public void Everything_survives_a_save_and_load()
+    {
+        var item = new TodoItem
+        {
+            CreatedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.FromHours(1)),
+            Title = "Comprar pão",
+            Notes = "Na padaria\ndo bairro",
+            When = WhenKind.Upcoming,
+            ScheduledDate = new DateOnly(2026, 10, 9),
+            Deadline = new DateOnly(2026, 10, 12),
+            Tags = "#casa #férias",
+            ProjectId = Guid.NewGuid(),
+        };
+        item.Checklist.Add(new ChecklistItem { Text = "Pão", IsDone = true });
+        item.Checklist.Add(new ChecklistItem { Text = "Leite" });
+        var evening = new TodoItem { Title = "Ler", When = WhenKind.Today, IsEvening = true, IsDone = true, CompletedAt = DateTimeOffset.Now };
+
+        var repository = Repository();
+        Assert.Equal(SaveResult.Saved, repository.Save(repository.Snapshot([item, evening])));
+        var result = Repository().Load();
+
+        Assert.Equal(LoadStatus.Loaded, result.Status);
+        Assert.Equal(2, result.Items.Count);
+        var loaded = result.Items[0];
+        Assert.Equal(item.Id, loaded.Id);
+        Assert.Equal(item.CreatedAt, loaded.CreatedAt);
+        Assert.Equal(item.Title, loaded.Title);
+        Assert.Equal(item.Notes, loaded.Notes);
+        Assert.Equal(item.When, loaded.When);
+        Assert.Equal(item.ScheduledDate, loaded.ScheduledDate);
+        Assert.Equal(item.Deadline, loaded.Deadline);
+        Assert.Equal(item.Tags, loaded.Tags);
+        Assert.Equal(item.ProjectId, loaded.ProjectId);
+        Assert.Equal([("Pão", true), ("Leite", false)], loaded.Checklist.Select(c => (c.Text, c.IsDone)));
+        Assert.True(result.Items[1].IsEvening);
+        Assert.True(result.Items[1].IsDone);
+        Assert.Equal(evening.CompletedAt, result.Items[1].CompletedAt);
+    }
+
+    [Fact]
+    public void Dates_are_written_as_plain_days()
+    {
+        var repository = Repository();
+        repository.Save(repository.Snapshot([new TodoItem { Title = "x", When = WhenKind.Upcoming, ScheduledDate = new DateOnly(2026, 10, 9) }]));
+
+        var json = File.ReadAllText(DataFile);
+
+        Assert.Contains("\"ScheduledDate\":\"2026-10-09\"", json);
+        Assert.Contains("\"SchemaVersion\":1", json);
+        Assert.False(File.Exists(DataFile + ".tmp"));
+    }
+
+    [Fact]
+    public void Files_from_the_first_version_still_load()
+    {
+        // Written by the placeholder app: timestamps for dates, DayPart, no SchemaVersion.
+        var projectId = Guid.NewGuid();
+        File.WriteAllText(DataFile, $$"""
+            {"Projects":[{"Id":"{{projectId}}","Name":"Casa"}],
+             "Items":[
+              {"Id":"6b0f1d0e-2b8a-4f5e-9a51-3f3c9d2e8a10","Title":"Jantar","Notes":"","IsDone":false,"CompletedAt":null,
+               "When":"Today","DayPart":"Evening","ScheduledDate":null,"Deadline":"2026-10-03T00:00:00+01:00",
+               "ProjectId":"{{projectId}}","IsTrashed":false,"Tags":"#casa","Checklist":[{"Text":"Massa","IsDone":true}]},
+              {"Id":"0d4b6c1a-6f0e-4f3b-8a2b-9c8d7e6f5a40","Title":"Dentista","Notes":"","IsDone":false,"CompletedAt":null,
+               "When":"Upcoming","DayPart":"Morning","ScheduledDate":"2026-10-02T00:00:00+01:00","Deadline":null,
+               "ProjectId":null,"IsTrashed":false,"Tags":"","Checklist":[]}
+             ]}
+            """);
+
+        var repository = Repository();
+        var result = repository.Load();
+
+        Assert.Equal(LoadStatus.Loaded, result.Status);
+        var dinner = result.Items[0];
+        Assert.True(dinner.IsEvening);
+        Assert.Equal(new DateOnly(2026, 10, 3), dinner.Deadline);
+        Assert.Equal(projectId, dinner.ProjectId);
+        Assert.Equal("#casa", dinner.Tags);
+        Assert.Equal("Massa", Assert.Single(dinner.Checklist).Text);
+        var dentist = result.Items[1];
+        Assert.Equal(WhenKind.Upcoming, dentist.When);
+        Assert.False(dentist.IsEvening);
+        Assert.Equal(new DateOnly(2026, 10, 2), dentist.ScheduledDate);
+
+        // The lists are written back even though nothing shows them yet.
+        repository.Save(repository.Snapshot(result.Items));
+        Assert.Contains("\"Name\":\"Casa\"", File.ReadAllText(DataFile));
+    }
+
+    [Fact]
+    public void An_unknown_value_does_not_lose_the_file()
+    {
+        File.WriteAllText(DataFile, """{"SchemaVersion":1,"Items":[{"Title":"a","When":"Tomorrowish"},{"Title":"b","When":"Someday"}]}""");
+
+        var result = Repository().Load();
+
+        Assert.Equal(LoadStatus.Loaded, result.Status);
+        Assert.Equal([WhenKind.Inbox, WhenKind.Someday], result.Items.Select(i => i.When));
+        Assert.NotEqual(Guid.Empty, result.Items[0].Id);
+        Assert.NotEqual(result.Items[0].Id, result.Items[1].Id);
+    }
+
+    [Fact]
+    public void Odd_records_are_repaired_on_load()
+    {
+        var id = Guid.NewGuid();
+        File.WriteAllText(DataFile, $$"""
+            {"SchemaVersion":1,"Items":[
+              {"Id":"{{id}}","Title":"a","When":"Upcoming"},
+              {"Id":"{{id}}","When":"Anytime","ScheduledDate":"2026-10-09","IsEvening":true},
+              null
+            ]}
+            """);
+
+        var items = Repository().Load().Items;
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal(WhenKind.Anytime, items[0].When); // Upcoming needs a day
+        Assert.Null(items[1].ScheduledDate);           // only Upcoming keeps a day
+        Assert.False(items[1].IsEvening);              // only Today has an evening
+        Assert.Equal("", items[1].Title);
+        Assert.NotEqual(items[0].Id, items[1].Id);
+    }
+
+    [Fact]
+    public void A_damaged_file_is_copied_aside_before_starting_over()
+    {
+        const string damaged = "{\"Items\":[{\"Title\":\"meio fich";
+        File.WriteAllText(DataFile, damaged);
+
+        var repository = Repository();
+        var result = repository.Load();
+
+        Assert.Equal(LoadStatus.Recovered, result.Status);
+        Assert.Empty(result.Items);
+        Assert.NotNull(result.BackupPath);
+        Assert.Equal(damaged, File.ReadAllText(result.BackupPath));
+        Assert.StartsWith("teta.corrupt-", Path.GetFileName(result.BackupPath));
+
+        // With the copy safe, saving is allowed again.
+        Assert.False(repository.IsReadOnly);
+        Assert.Equal(SaveResult.Saved, repository.Save(repository.Snapshot([new TodoItem { Title = "novo" }])));
+        Assert.Equal(damaged, File.ReadAllText(result.BackupPath));
+    }
+
+    [Fact]
+    public void Two_damaged_loads_keep_both_copies()
+    {
+        File.WriteAllText(DataFile, "not json");
+        var first = Repository().Load().BackupPath;
+        var second = Repository().Load().BackupPath;
+
+        Assert.NotEqual(first, second);
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(second));
+    }
+
+    [Fact]
+    public void A_byte_order_mark_is_fine()
+    {
+        File.WriteAllText(DataFile, """{"SchemaVersion":1,"Items":[{"Title":"a"}]}""", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        var result = Repository().Load();
+
+        Assert.Equal(LoadStatus.Loaded, result.Status);
+        Assert.Equal("a", Assert.Single(result.Items).Title);
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_read_is_never_written_over()
+    {
+        // A folder where the file should be: reading it fails on every OS.
+        Directory.CreateDirectory(DataFile);
+
+        var repository = Repository();
+        var result = repository.Load();
+
+        Assert.Equal(LoadStatus.Unreadable, result.Status);
+        Assert.True(repository.IsReadOnly);
+        Assert.Equal(SaveResult.Skipped, repository.Save(repository.Snapshot([new TodoItem { Title = "x" }])));
+        Assert.True(Directory.Exists(DataFile));
+    }
+
+    [Fact]
+    public void A_file_from_a_newer_version_loads_but_is_not_written_over()
+    {
+        const string newer = """{"SchemaVersion":99,"Items":[{"Title":"a","When":"Today","Priority":"High"}]}""";
+        File.WriteAllText(DataFile, newer);
+
+        var repository = Repository();
+        var result = repository.Load();
+
+        Assert.Equal(LoadStatus.NewerVersion, result.Status);
+        Assert.Equal("a", Assert.Single(result.Items).Title);
+        Assert.Equal(SaveResult.Skipped, repository.Save(repository.Snapshot(result.Items)));
+        Assert.Equal(newer, File.ReadAllText(DataFile));
+    }
+
+    [Fact]
+    public void A_failed_write_is_reported_and_leaves_no_temporary_file()
+    {
+        // The data file's folder is a file, so the folder can't be created.
+        var blocker = Path.Combine(_folder, "blocked");
+        File.WriteAllText(blocker, "");
+        var repository = new TodoRepository(Path.Combine(blocker, "teta.json"));
+
+        Assert.Equal(SaveResult.Failed, repository.Save(repository.Snapshot([new TodoItem { Title = "x" }])));
+        Assert.Equal(["blocked"], Directory.GetFiles(_folder).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData("2026-10-09", 2026, 10, 9)]
+    [InlineData("2026-10-09T00:00:00+01:00", 2026, 10, 9)]
+    [InlineData("2026-10-09T00:00:00-03:00", 2026, 10, 9)]
+    [InlineData("2026-10-09T23:00:00Z", 2026, 10, 9)]
+    public void Dates_from_either_version_parse(string text, int year, int month, int day)
+    {
+        Assert.Equal(new DateOnly(year, month, day), TodoRepository.ParseDate(text));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("amanhã")]
+    public void Unparseable_dates_are_dropped(string? text)
+    {
+        Assert.Null(TodoRepository.ParseDate(text));
+    }
+}

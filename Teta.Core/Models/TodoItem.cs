@@ -1,0 +1,114 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace Teta.Models;
+
+/// <summary>Where a task lives. An Upcoming task also has a <see cref="TodoItem.ScheduledDate"/>.</summary>
+public enum WhenKind { Inbox, Today, Upcoming, Anytime, Someday }
+
+/// <summary>
+/// A single to-do. It is both the stored model and what a list row binds to.
+/// </summary>
+public partial class TodoItem : ObservableObject
+{
+    public TodoItem()
+    {
+        Title = Notes = Tags = "";
+        Checklist.CollectionChanged += OnChecklistChanged;
+    }
+
+    public Guid Id { get; init; } = Guid.NewGuid();
+
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayTitle))]
+    public partial string Title { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotes), nameof(HasDetails))]
+    public partial string Notes { get; set; }
+
+    [ObservableProperty]
+    public partial WhenKind When { get; set; }
+
+    /// <summary>A Today task that belongs in the "Esta noite" section.</summary>
+    [ObservableProperty]
+    public partial bool IsEvening { get; set; }
+
+    /// <summary>The day an Upcoming task comes due; from then on it shows in Today.</summary>
+    [ObservableProperty]
+    public partial DateOnly? ScheduledDate { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDeadline), nameof(DeadlineText), nameof(IsDeadlineDue))]
+    public partial DateOnly? Deadline { get; set; }
+
+    /// <summary>Space-separated and each starting with '#', e.g. "#casa #trabalho".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(HasDetails))]
+    public partial string Tags { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDone { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? CompletedAt { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsTrashed { get; set; }
+
+    /// <summary>Kept from older data files; lists come back in a later round.</summary>
+    [ObservableProperty]
+    public partial Guid? ProjectId { get; set; }
+
+    public ObservableCollection<ChecklistItem> Checklist { get; } = [];
+
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Sem título" : Title;
+    public bool HasNotes => !string.IsNullOrWhiteSpace(Notes);
+    public bool HasTags => !string.IsNullOrWhiteSpace(Tags);
+    public bool HasChecklist => Checklist.Count > 0;
+
+    /// <summary>Anything for the row's second line: notes, checklist or tags.</summary>
+    public bool HasDetails => HasNotes || HasTags || HasChecklist;
+
+    public string ChecklistSummary => $"{Checklist.Count(c => c.IsDone)}/{Checklist.Count}";
+    public bool HasDeadline => Deadline is not null;
+    public string DeadlineText => Deadline is { } d ? PtDates.Relative(d, PtDates.Today()) : "";
+
+    /// <summary>The deadline is today or already past.</summary>
+    public bool IsDeadlineDue => Deadline is { } d && d <= PtDates.Today();
+
+    private void OnChecklistChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.NewItems is not null)
+            foreach (ChecklistItem c in e.NewItems)
+                c.PropertyChanged += OnChecklistItemChanged;
+        if (e.OldItems is not null)
+            foreach (ChecklistItem c in e.OldItems)
+                c.PropertyChanged -= OnChecklistItemChanged;
+        NotifyChecklist();
+    }
+
+    private void OnChecklistItemChanged(object? sender, PropertyChangedEventArgs e) => NotifyChecklist();
+
+    private void NotifyChecklist()
+    {
+        OnPropertyChanged(nameof(HasChecklist));
+        OnPropertyChanged(nameof(ChecklistSummary));
+        OnPropertyChanged(nameof(HasDetails));
+    }
+}
+
+public partial class ChecklistItem : ObservableObject
+{
+    public ChecklistItem() => Text = "";
+
+    [ObservableProperty]
+    public partial string Text { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDone { get; set; }
+}
