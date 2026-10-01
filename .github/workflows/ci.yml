@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  app:
+    name: App (Windows build + smoke run)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The same build Visual Studio and `dotnet run` do (packaged, MSIX tooling on).
+      - name: Build (packaged)
+        run: dotnet build Teta.csproj -c Release -p:Platform=x64
+
+      # An unpackaged, self-contained copy that runs on the runner without installing anything.
+      # Clean first: the generated files from the packaged build must not leak into this one.
+      - name: Build (unpackaged, for the smoke run)
+        run: |
+          git clean -xdfq
+          dotnet build Teta.csproj -c Release -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o smoke
+
+      - name: Smoke run (start, create a task, restart)
+        shell: pwsh
+        run: ./.github/scripts/smoke.ps1 -Exe smoke/Teta.exe -Out screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
