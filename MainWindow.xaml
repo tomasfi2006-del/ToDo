@@ -13,9 +13,6 @@
     </Window.SystemBackdrop>
 
     <Grid>
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Find_Invoked" />
-        </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -25,15 +22,16 @@
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="Assets/AppIcon.ico" />
             </TitleBar.IconSource>
+            <!-- Search comes back in a later round. -->
             <TitleBar.Content>
                 <AutoSuggestBox
                     x:Name="SearchBox"
                     Width="320"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="Pesquisa rápida"
-                    PlaceholderText="Pesquisa rápida  (Ctrl+F)"
-                    QueryIcon="Find"
-                    TextChanged="SearchBox_TextChanged" />
+                    IsEnabled="False"
+                    PlaceholderText="Pesquisa (em breve)"
+                    QueryIcon="Find" />
             </TitleBar.Content>
         </TitleBar>
 
