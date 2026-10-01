@@ -1,0 +1,597 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Teta.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:Teta"
+    xmlns:m="using:Teta.Models"
+    xmlns:vm="using:Teta.ViewModels"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewTask_Invoked" />
+        <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
+    </Page.KeyboardAccelerators>
+
+    <Page.Resources>
+        <!-- Text boxes on this page are borderless, Things-style: you just type on the card. -->
+        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+
+        <Style x:Key="BareTextBox" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+
+        <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+
+        <Style x:Key="CheckButton" TargetType="Button">
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter Padding="1" Background="Transparent" Content="{TemplateBinding Content}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RowStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+
+        <Style x:Key="Pill" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <DataTemplate x:Key="HeaderTemplate" x:DataType="vm:GroupHeader">
+            <Grid
+                Margin="10,22,10,4"
+                Padding="0,0,0,6"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                    FontSize="14"
+                    Foreground="{x:Bind local:Ui.Brush(Color), Mode=OneTime}"
+                    Glyph="{x:Bind Glyph, Mode=OneTime}"
+                    Visibility="{x:Bind local:Ui.VisibleIf(Glyph), Mode=OneTime}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    CharacterSpacing="80"
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind Title, Mode=OneTime}" />
+                <TextBlock
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    FontSize="11"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="{x:Bind Count, Mode=OneWay}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ChecklistTemplate" x:DataType="m:ChecklistItem">
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox
+                    MinWidth="0"
+                    MinHeight="28"
+                    IsChecked="{x:Bind IsDone, Mode=TwoWay}">
+                    <TextBlock
+                        FontSize="13"
+                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                        Text="{x:Bind Text, Mode=OneWay}"
+                        TextDecorations="{x:Bind local:Ui.Strike(IsDone), Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                </CheckBox>
+                <Button
+                    Grid.Column="1"
+                    AutomationProperties.Name="Remover item"
+                    Command="{x:Bind RemoveCommand}"
+                    Opacity="0.6"
+                    Style="{StaticResource GhostButton}">
+                    <FontIcon FontSize="10" Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TaskTemplate" x:DataType="m:TodoItem">
+            <Grid>
+                <!-- Card behind the row while it's open. -->
+                <Border
+                    x:Name="CardBackground"
+                    x:Load="{x:Bind IsExpanded, Mode=OneWay}"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8" />
+
+                <Grid Padding="10,9" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button
+                        VerticalAlignment="Top"
+                        AutomationProperties.Name="Concluir"
+                        Command="{x:Bind ToggleDoneCommand}"
+                        Style="{StaticResource CheckButton}">
+                        <Grid Width="18" Height="18">
+                            <Ellipse
+                                Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                StrokeThickness="1.25"
+                                Visibility="{x:Bind local:Ui.Collapsed(IsDone), Mode=OneWay}" />
+                            <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind local:Ui.Visible(IsDone), Mode=OneWay}" />
+                            <FontIcon
+                                FontSize="10"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                Glyph="&#xE73E;"
+                                Visibility="{x:Bind local:Ui.Visible(IsDone), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+
+                    <StackPanel Grid.Column="1">
+                        <!-- Title line: tap to open/close. -->
+                        <Grid
+                            MinHeight="20"
+                            Background="Transparent"
+                            ColumnSpacing="10"
+                            Tapped="Row_Tapped">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                Visibility="{x:Bind local:Ui.Collapsed(IsExpanded), Mode=OneWay}">
+                                <TextBlock
+                                    FontSize="14"
+                                    Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                                    Text="{x:Bind Title, Mode=OneWay}"
+                                    TextDecorations="{x:Bind local:Ui.Strike(IsDone), Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <FontIcon
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Glyph="&#xE8A5;"
+                                    Visibility="{x:Bind local:Ui.Visible(HasNotes), Mode=OneWay}" />
+                                <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasChecklist), Mode=OneWay}">
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind ChecklistSummary, Mode=OneWay}" />
+                                </Border>
+                            </StackPanel>
+
+                            <TextBox
+                                x:Name="TitleEditor"
+                                x:Load="{x:Bind IsExpanded, Mode=OneWay}"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                KeyDown="Title_KeyDown"
+                                PlaceholderText="Nova tarefa"
+                                Style="{StaticResource BareTextBox}"
+                                Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="10"
+                                Visibility="{x:Bind local:Ui.Collapsed(IsExpanded), Mode=OneWay}">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="4"
+                                    Visibility="{x:Bind local:Ui.Visible(HasDeadline), Mode=OneWay}">
+                                    <FontIcon
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Glyph="&#xE7C1;" />
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Text="{x:Bind DeadlineText, Mode=OneWay}" />
+                                </StackPanel>
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind Tags, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Ui.Visible(HasTags), Mode=OneWay}" />
+                                <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasProject), Mode=OneWay}">
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind ProjectName, Mode=OneWay}" />
+                                </Border>
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind CompletedText, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Ui.Visible(IsDone), Mode=OneWay}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Open card: notes, checklist, tags, when/project/deadline. -->
+                        <StackPanel
+                            x:Name="Card"
+                            x:Load="{x:Bind IsExpanded, Mode=OneWay}"
+                            Margin="0,6,0,0"
+                            Spacing="8">
+                            <TextBox
+                                AcceptsReturn="True"
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                PlaceholderText="Notas"
+                                Style="{StaticResource BareTextBox}"
+                                Text="{x:Bind Notes, Mode=TwoWay}"
+                                TextWrapping="Wrap" />
+
+                            <StackPanel BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                                <ItemsControl ItemTemplate="{StaticResource ChecklistTemplate}" ItemsSource="{x:Bind Checklist}" />
+                                <Grid Margin="2,4,0,0" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Glyph="&#xE710;" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        FontSize="13"
+                                        KeyDown="Checklist_KeyDown"
+                                        PlaceholderText="Adicionar à checklist"
+                                        Style="{StaticResource BareTextBox}" />
+                                </Grid>
+                                <Grid Margin="2,6,0,0" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Glyph="&#xE8EC;" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        FontSize="12"
+                                        PlaceholderText="#etiquetas"
+                                        Style="{StaticResource BareTextBox}"
+                                        Text="{x:Bind Tags, Mode=TwoWay}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <Grid
+                                Padding="0,6,0,0"
+                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                BorderThickness="0,1,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <DropDownButton
+                                        Padding="8,4"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        FontSize="12">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{x:Bind WhenGlyph, Mode=OneWay}" />
+                                            <TextBlock Text="{x:Bind WhenLabel, Mode=OneWay}" />
+                                        </StackPanel>
+                                        <DropDownButton.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                                <MenuFlyoutItem Command="{x:Bind SetWhenCommand}" CommandParameter="today" Text="Hoje">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE735;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Command="{x:Bind SetWhenCommand}" CommandParameter="evening" Text="Esta noite">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE708;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Command="{x:Bind SetWhenCommand}" CommandParameter="tomorrow" Text="Amanhã">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE787;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Command="{x:Bind SetWhenCommand}" CommandParameter="anytime" Text="A qualquer altura">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE81E;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Command="{x:Bind SetWhenCommand}" CommandParameter="someday" Text="Algum dia">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE7B8;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutSeparator />
+                                                <MenuFlyoutItem Command="{x:Bind SetWhenCommand}" CommandParameter="inbox" Text="Entrada">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE715;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                            </MenuFlyout>
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+
+                                    <DropDownButton
+                                        Padding="8,4"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        FontSize="12">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xEB05;" />
+                                            <TextBlock Text="{x:Bind ProjectLabel, Mode=OneWay}" />
+                                        </StackPanel>
+                                        <DropDownButton.Flyout>
+                                            <MenuFlyout Opening="ProjectFlyout_Opening" Placement="BottomEdgeAlignedLeft" />
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+
+                                    <CalendarDatePicker
+                                        VerticalAlignment="Center"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Date="{x:Bind Deadline, Mode=TwoWay}"
+                                        FontSize="12"
+                                        PlaceholderText="Prazo" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button
+                                        AutomationProperties.Name="Mover para o lixo"
+                                        Command="{x:Bind TrashCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        ToolTipService.ToolTip="Mover para o lixo"
+                                        Visibility="{x:Bind local:Ui.Collapsed(IsTrashed), Mode=OneWay}">
+                                        <FontIcon FontSize="13" Glyph="&#xE74D;" />
+                                    </Button>
+                                    <Button
+                                        Command="{x:Bind RestoreCommand}"
+                                        Content="Restaurar"
+                                        Style="{StaticResource GhostButton}"
+                                        Visibility="{x:Bind local:Ui.Visible(IsTrashed), Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <local:RowTemplateSelector
+            x:Key="RowSelector"
+            Header="{StaticResource HeaderTemplate}"
+            Task="{StaticResource TaskTemplate}" />
+    </Page.Resources>
+
+    <NavigationView
+        x:Name="Nav"
+        IsBackButtonVisible="Collapsed"
+        IsPaneToggleButtonVisible="False"
+        IsSettingsVisible="False"
+        IsTitleBarAutoPaddingEnabled="False"
+        OpenPaneLength="240"
+        PaneDisplayMode="Left"
+        SelectionChanged="Nav_SelectionChanged">
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Entrada" Tag="Inbox">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="#2C72DC" Glyph="&#xE715;" />
+                </NavigationViewItem.Icon>
+                <NavigationViewItem.InfoBadge>
+                    <InfoBadge
+                        Background="Transparent"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.InboxCount), Mode=OneWay}"
+                        Value="{x:Bind ViewModel.InboxCount, Mode=OneWay}" />
+                </NavigationViewItem.InfoBadge>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="TodayItem" Content="Hoje" Tag="Today">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="#E09B13" Glyph="&#xE735;" />
+                </NavigationViewItem.Icon>
+                <NavigationViewItem.InfoBadge>
+                    <InfoBadge
+                        Background="#F7E6A7"
+                        Foreground="#8B5E00"
+                        Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.TodayCount), Mode=OneWay}"
+                        Value="{x:Bind ViewModel.TodayCount, Mode=OneWay}" />
+                </NavigationViewItem.InfoBadge>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Próximos" Tag="Upcoming">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="#E0433E" Glyph="&#xE787;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="A qualquer altura" Tag="Anytime">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="#1DB3A4" Glyph="&#xE81E;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Algum dia" Tag="Someday">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="#A97545" Glyph="&#xE7B8;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Registo" Tag="Logbook">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="#3FA557" Glyph="&#xE82D;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Lixo" Tag="Trash">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE74D;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItemSeparator />
+            <NavigationViewItemHeader x:Name="ProjectsHeader" Content="Áreas e projetos" />
+        </NavigationView.MenuItems>
+
+        <NavigationView.PaneFooter>
+            <Button
+                Margin="8,4,8,8"
+                Click="NewProject_Click"
+                Style="{StaticResource GhostButton}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="12" Glyph="&#xE710;" />
+                    <TextBlock Text="Nova lista" />
+                </StackPanel>
+            </Button>
+        </NavigationView.PaneFooter>
+
+        <Grid>
+            <Grid MaxWidth="780" Padding="36,28,36,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="10,0,10,8" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon
+                        FontSize="24"
+                        Foreground="{x:Bind local:Ui.Brush(ViewModel.Color), Mode=OneWay}"
+                        Glyph="{x:Bind ViewModel.Glyph, Mode=OneWay}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontSize="28"
+                        FontWeight="SemiBold"
+                        Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
+                    <Button
+                        Grid.Column="2"
+                        Command="{x:Bind ViewModel.EmptyTrashCommand}"
+                        Content="Esvaziar lixo"
+                        Style="{StaticResource GhostButton}"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.IsTrashView), Mode=OneWay}" />
+                </Grid>
+
+                <!-- Quick entry: "#tag" adds a tag, "// texto" adds a note. -->
+                <Grid
+                    Grid.Row="1"
+                    Margin="0,8,0,0"
+                    Padding="10,9"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    ColumnSpacing="12"
+                    CornerRadius="8"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.IsQuickEntryOpen), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Ellipse
+                        Width="18"
+                        Height="18"
+                        Margin="1"
+                        Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                        StrokeThickness="1.25" />
+                    <TextBox
+                        x:Name="QuickEntryBox"
+                        Grid.Column="1"
+                        FontSize="14"
+                        KeyDown="QuickEntry_KeyDown"
+                        LostFocus="QuickEntry_LostFocus"
+                        PlaceholderText="Nova tarefa   #etiqueta   // nota"
+                        Style="{StaticResource BareTextBox}"
+                        Text="{x:Bind ViewModel.QuickEntryText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+
+                <ListView
+                    x:Name="TaskList"
+                    Grid.Row="2"
+                    Margin="0,4,0,0"
+                    ContainerContentChanging="TaskList_ContainerContentChanging"
+                    ItemContainerStyle="{StaticResource RowStyle}"
+                    ItemTemplateSelector="{StaticResource RowSelector}"
+                    ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
+                    SelectionMode="None">
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                    <ListView.Footer>
+                        <Border Height="96" />
+                    </ListView.Footer>
+                </ListView>
+
+                <StackPanel
+                    Grid.Row="2"
+                    Margin="0,0,0,120"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Opacity="0.35"
+                    Spacing="10"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.IsEmpty), Mode=OneWay}">
+                    <FontIcon FontSize="40" Glyph="{x:Bind ViewModel.Glyph, Mode=OneWay}" />
+                    <TextBlock HorizontalAlignment="Center" Text="Nada por aqui." />
+                </StackPanel>
+            </Grid>
+
+            <Button
+                Width="48"
+                Height="48"
+                Margin="0,0,32,28"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="Nova tarefa"
+                Command="{x:Bind ViewModel.OpenQuickEntryCommand}"
+                CornerRadius="24"
+                Style="{StaticResource AccentButtonStyle}"
+                ToolTipService.ToolTip="Nova tarefa (Ctrl+N)">
+                <FontIcon FontSize="18" Glyph="&#xE710;" />
+            </Button>
+        </Grid>
+    </NavigationView>
+</Page>

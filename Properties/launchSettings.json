@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Teta (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Teta (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

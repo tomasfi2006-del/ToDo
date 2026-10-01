@@ -1,0 +1,38 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Teta.ViewModels;
+using Windows.UI;
+using Windows.UI.Text;
+
+namespace Teta;
+
+/// <summary>Small functions used from x:Bind in XAML.</summary>
+public static class Ui
+{
+    public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+
+    public static Visibility Collapsed(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+
+    public static Visibility VisibleIf(string? text) => Visible(!string.IsNullOrEmpty(text));
+
+    public static Visibility VisibleIfPositive(int count) => Visible(count > 0);
+
+    public static TextDecorations Strike(bool done) => done ? TextDecorations.Strikethrough : TextDecorations.None;
+
+    public static double Dim(bool done) => done ? 0.45 : 1.0;
+
+    public static SolidColorBrush Brush(Color color) => new(color);
+}
+
+/// <summary>Picks the header or task template for the flat task list.</summary>
+public sealed partial class RowTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? Header { get; set; }
+
+    public DataTemplate? Task { get; set; }
+
+    protected override DataTemplate SelectTemplateCore(object item) => (item is GroupHeader ? Header : Task)!;
+
+    protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
+}
