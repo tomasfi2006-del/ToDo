@@ -125,6 +125,12 @@ public sealed partial class TaskDetailsPane : UserControl
             ViewModel.ToggleDone(item);
     }
 
+    private void Favorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item)
+            ViewModel.ToggleFavorite(item);
+    }
+
     private void ClearDeadline_Click(object sender, RoutedEventArgs e)
     {
         if (Item is { } item)

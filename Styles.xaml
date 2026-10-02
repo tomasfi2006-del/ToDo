@@ -12,10 +12,36 @@
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
     </Style>
 
+    <Style x:Key="SubtlePillButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource ComposerModalPillBackground}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ComposerModalPillBorder}" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style x:Key="SubtlePillDropDownButton" TargetType="DropDownButton">
+        <Setter Property="Background" Value="{ThemeResource ComposerModalPillBackground}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ComposerModalPillBorder}" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
     <!-- Borderless, Things-style: you type straight onto the card. Focus shows as an accent underline. -->
     <Style x:Key="BareTextBox" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
         <Setter Property="BorderThickness" Value="0,0,0,2" />
         <Setter Property="Padding" Value="0,4,0,4" />
+        <Setter Property="MinHeight" Value="0" />
+    </Style>
+
+    <!-- Completely borderless for the floating composer card, no underline -->
+    <Style x:Key="ComposerTextBox" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0,2,0,2" />
         <Setter Property="MinHeight" Value="0" />
     </Style>
 

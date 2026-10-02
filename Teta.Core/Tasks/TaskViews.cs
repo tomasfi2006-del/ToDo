@@ -4,28 +4,27 @@ using Teta.Models;
 namespace Teta.Tasks;
 
 /// <summary>The built-in lists, plus <see cref="Project"/> for a list of the user's own.</summary>
-public enum ViewKind { Inbox, Today, Upcoming, Anytime, Someday, Logbook, Trash, Project }
+public enum ViewKind { Favorites, Inbox, Today, Upcoming, Anytime, Someday, Logbook, Trash, Project }
 
 /// <summary>A run of tasks in a list, under a heading when <see cref="Title"/> is set.</summary>
 public sealed record TaskSection(string Key, string? Title, bool IsEvening, IReadOnlyList<TodoItem> Items);
 
 /// <summary>
-/// Which tasks each list shows, and in what sections. Each task is in exactly one "Quando" list:
-/// while open, and also on the day it was completed (struck through, like Things); from the next
-/// day on, the Logbook. A task in a list of the user's own also shows there. Trashed tasks are only
-/// in the Trash.
+/// Which tasks each list shows, and in what sections. Open tasks show in their "Quando" list (or Favorites
+/// if marked); completed tasks move straight to the Logbook. A task in a list of the user's own also shows there.
+/// Trashed tasks are only in the Trash.
 /// </summary>
 public static class TaskViews
 {
     public static bool IsOpen(TodoItem item) => !item.IsDone && !item.IsTrashed;
 
-    /// <summary>Shown in its "Quando" list: open, or completed today.</summary>
+    /// <summary>Shown in its "Quando" list: open, not trashed.</summary>
     public static bool IsInLists(TodoItem item, DateOnly today) =>
-        !item.IsTrashed && (!item.IsDone || item.CompletedOn >= today);
+        !item.IsTrashed && !item.IsDone;
 
-    /// <summary>Completed before today. A completed task with no recorded day counts as old.</summary>
+    /// <summary>Completed tasks are in the Logbook.</summary>
     public static bool IsInLogbook(TodoItem item, DateOnly today) =>
-        !item.IsTrashed && item.IsDone && !(item.CompletedOn >= today);
+        !item.IsTrashed && item.IsDone;
 
     /// <summary>
     /// The "Quando" list a task shows in, except that a scheduled task moves to Today when its day
@@ -43,21 +42,22 @@ public static class TaskViews
     };
 
     /// <summary>Whether <paramref name="view"/> shows the task; for <see cref="ViewKind.Project"/>, the list <paramref name="project"/>.</summary>
-    public static bool Shows(ViewKind view, TodoItem item, DateOnly today, Guid? project = null) => view switch
+    public static bool Shows(ViewKind view, TodoItem item, DateOnly today, Guid? project = null, DateOnly? logbookDay = null) => view switch
     {
         ViewKind.Trash => item.IsTrashed,
-        ViewKind.Logbook => IsInLogbook(item, today),
+        ViewKind.Logbook => IsInLogbook(item, today) && (logbookDay is null || item.CompletedOn == logbookDay),
+        ViewKind.Favorites => !item.IsTrashed && !item.IsDone && item.IsFavorite,
         ViewKind.Project => IsInLists(item, today) && project is not null && item.ProjectId == project,
         _ => IsInLists(item, today) && ViewOf(item, today) == view,
     };
 
     /// <summary>The tasks <paramref name="view"/> shows, in their dragged order (see <see cref="TaskOrder"/>).</summary>
-    public static List<TodoItem> InView(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null) =>
-        TaskOrder.Sort(items.Where(i => Shows(view, i, today, project)));
+    public static List<TodoItem> InView(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null, DateOnly? logbookDay = null) =>
+        TaskOrder.Sort(items.Where(i => Shows(view, i, today, project, logbookDay)));
 
     /// <summary>The sections of <paramref name="view"/>, as <see cref="Group"/> makes them.</summary>
-    public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null) =>
-        Group(InView(items, view, today, project), view, today);
+    public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null, DateOnly? logbookDay = null) =>
+        Group(InView(items, view, today, project, logbookDay), view, today);
 
     /// <summary>
     /// Puts the tasks of <paramref name="view"/> (see <see cref="InView"/>) in sections. Lists keep
@@ -110,21 +110,23 @@ public static class TaskViews
         }
     }
 
-    /// <summary>Open tasks in the Inbox and in Today, for the badges.</summary>
-    public static (int Inbox, int Today) Counts(IEnumerable<TodoItem> items, DateOnly today)
+    /// <summary>Open tasks in the Inbox, in Today, and Favorites, for the badges.</summary>
+    public static (int Inbox, int Today, int Favorites) Counts(IEnumerable<TodoItem> items, DateOnly today)
     {
-        int inbox = 0, todays = 0;
+        int inbox = 0, todays = 0, favorites = 0;
         foreach (var item in items)
         {
             if (!IsOpen(item))
                 continue;
+            if (item.IsFavorite)
+                favorites++;
             switch (ViewOf(item, today))
             {
                 case ViewKind.Inbox: inbox++; break;
                 case ViewKind.Today: todays++; break;
             }
         }
-        return (inbox, todays);
+        return (inbox, todays, favorites);
     }
 
     /// <summary>For each list of the user's own: how many of its tasks are done, out of how many. The trash doesn't count.</summary>
@@ -164,6 +166,7 @@ public static class TaskViews
     /// <summary>The name of a built-in list. A list of the user's own goes by its own name.</summary>
     public static string Title(ViewKind view) => view switch
     {
+        ViewKind.Favorites => "Favoritos",
         ViewKind.Inbox => "Entrada",
         ViewKind.Today => "Hoje",
         ViewKind.Upcoming => "Próximos",

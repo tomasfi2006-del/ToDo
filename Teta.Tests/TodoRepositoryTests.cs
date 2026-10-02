@@ -320,4 +320,20 @@ public sealed class TodoRepositoryTests : IDisposable
     {
         Assert.Null(TodoRepository.ParseDate(text));
     }
+
+    [Fact]
+    public void IsFavorite_survives_save_and_load()
+    {
+        var repo = Repository();
+        var fav = new TodoItem { Title = "Favorito", IsFavorite = true };
+        var regular = new TodoItem { Title = "Normal", IsFavorite = false };
+
+        repo.Save(repo.Snapshot([fav, regular], []));
+        var loaded = Repository().Load();
+
+        Assert.Equal(2, loaded.Items.Count);
+        Assert.True(loaded.Items.First(i => i.Title == "Favorito").IsFavorite);
+        Assert.False(loaded.Items.First(i => i.Title == "Normal").IsFavorite);
+    }
 }
+

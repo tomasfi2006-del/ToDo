@@ -256,6 +256,39 @@ public class TaskDraftTests
     }
 
     [Fact]
+    public void Subtasks_can_be_added_and_collected()
+    {
+        var draft = new TaskDraft();
+        Assert.False(draft.IsDirty);
+
+        draft.PendingSubtask = "Subtask 1";
+        Assert.True(draft.IsDirty);
+
+        draft.AddPendingSubtask();
+        Assert.Equal("", draft.PendingSubtask);
+        Assert.Single(draft.Subtasks);
+        Assert.Equal("Subtask 1", draft.Subtasks[0].Title);
+
+        draft.PendingSubtask = "Subtask 2";
+        var collected = draft.CollectSubtasks();
+        Assert.Equal(2, collected.Count);
+        Assert.Equal(["Subtask 1", "Subtask 2"], collected);
+    }
+
+    [Fact]
+    public void Clear_resets_subtasks()
+    {
+        var draft = new TaskDraft { Title = "Main Task" };
+        draft.Subtasks.Add(new DraftSubtaskItem("Sub 1"));
+        draft.HasSubtasksSection = true;
+
+        draft.Clear(WhenChoice.Inbox, null);
+        Assert.Empty(draft.Subtasks);
+        Assert.False(draft.HasSubtasksSection);
+        Assert.False(draft.IsDirty);
+    }
+
+    [Fact]
     public void Every_problem_has_a_message()
     {
         foreach (var problem in Enum.GetValues<DraftProblem>().Where(p => p != DraftProblem.None))

@@ -55,6 +55,8 @@ public sealed partial class BulkPane : UserControl
 
     private void Done_Click(object sender, RoutedEventArgs e) => ViewModel.BulkToggleDone();
 
+    private void Favorite_Click(object sender, RoutedEventArgs e) => ViewModel.BulkToggleFavorite();
+
     private void Trash_Click(object sender, RoutedEventArgs e) => ViewModel.BulkTrash();
 
     private void ListMenu_Opening(object sender, object e) =>

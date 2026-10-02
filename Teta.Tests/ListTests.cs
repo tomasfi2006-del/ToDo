@@ -26,7 +26,7 @@ public class ListTests
     }
 
     [Fact]
-    public void A_list_shows_tasks_done_today_but_not_older_ones_or_the_trash()
+    public void A_list_does_not_show_completed_tasks_or_the_trash()
     {
         var doneToday = Task("hoje", WhenKind.Anytime, Casa);
         doneToday.SetDone(true, Now);
@@ -35,7 +35,8 @@ public class ListTests
         var trashed = Task("lixo", WhenKind.Anytime, Casa);
         trashed.MoveToTrash(Now);
 
-        Assert.Equal([doneToday], TaskViews.InView([doneToday, doneBefore, trashed], ViewKind.Project, Today, Casa.Id));
+        Assert.Empty(TaskViews.InView([doneToday, doneBefore, trashed], ViewKind.Project, Today, Casa.Id));
+        Assert.Equal([doneToday, doneBefore], TaskViews.InView([doneToday, doneBefore, trashed], ViewKind.Logbook, Today));
     }
 
     [Fact]
@@ -46,7 +47,7 @@ public class ListTests
 
         Assert.Equal(ViewKind.Anytime, TaskViews.ViewOf(odd, Today));
         Assert.False(TaskViews.Shows(ViewKind.Inbox, odd, Today));
-        Assert.Equal((0, 0), TaskViews.Counts([odd], Today));
+        Assert.Equal((0, 0, 0), TaskViews.Counts([odd], Today));
     }
 
     [Fact]

@@ -141,10 +141,16 @@
         <!-- A task row: the circle completes it, the rest opens it in the details pane.
              The second line names its list, if it has one. -->
         <DataTemplate x:Key="TaskTemplate" x:DataType="m:TodoItem">
-            <Grid Padding="{x:Bind local:Ui.RowPadding(IsNested), Mode=OneWay}" ColumnSpacing="12">
+            <Grid
+                Margin="10,0,10,0"
+                Padding="{x:Bind local:Ui.RowPadding(IsNested), Mode=OneWay}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
@@ -264,15 +270,36 @@
                         Text="{x:Bind DeadlineText, Mode=OneWay}"
                         Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
                 </StackPanel>
+
+                <Button
+                    Grid.Column="3"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind local:Ui.FavoriteName(DisplayTitle, IsFavorite), Mode=OneWay}"
+                    Click="Favorite_Click"
+                    IsEnabled="{x:Bind local:Ui.Not(IsTrashed), Mode=OneWay}"
+                    Style="{StaticResource GhostButton}"
+                    Padding="6,4"
+                    ToolTipService.ToolTip="{x:Bind local:Ui.FavoriteTip(IsFavorite), Mode=OneWay}">
+                    <FontIcon
+                        FontSize="13"
+                        Foreground="{x:Bind local:Ui.FavoriteBrush(IsFavorite), Mode=OneWay}"
+                        Glyph="{x:Bind local:Ui.FavoriteGlyph(IsFavorite), Mode=OneWay}" />
+                </Button>
             </Grid>
         </DataTemplate>
 
         <!-- The same row in one of the user's lists: instead of the list, it says when (Hoje, a day). -->
         <DataTemplate x:Key="ListTaskTemplate" x:DataType="m:TodoItem">
-            <Grid Padding="{x:Bind local:Ui.RowPadding(IsNested), Mode=OneWay}" ColumnSpacing="12">
+            <Grid
+                Margin="10,0,10,0"
+                Padding="{x:Bind local:Ui.RowPadding(IsNested), Mode=OneWay}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
@@ -389,6 +416,21 @@
                         Text="{x:Bind DeadlineText, Mode=OneWay}"
                         Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
                 </StackPanel>
+
+                <Button
+                    Grid.Column="3"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind local:Ui.FavoriteName(DisplayTitle, IsFavorite), Mode=OneWay}"
+                    Click="Favorite_Click"
+                    IsEnabled="{x:Bind local:Ui.Not(IsTrashed), Mode=OneWay}"
+                    Style="{StaticResource GhostButton}"
+                    Padding="6,4"
+                    ToolTipService.ToolTip="{x:Bind local:Ui.FavoriteTip(IsFavorite), Mode=OneWay}">
+                    <FontIcon
+                        FontSize="13"
+                        Foreground="{x:Bind local:Ui.FavoriteBrush(IsFavorite), Mode=OneWay}"
+                        Glyph="{x:Bind local:Ui.FavoriteGlyph(IsFavorite), Mode=OneWay}" />
+                </Button>
             </Grid>
         </DataTemplate>
 
@@ -505,8 +547,9 @@
         </DataTemplate>
     </Page.Resources>
 
-    <NavigationView
-        x:Name="Nav"
+    <Grid>
+        <NavigationView
+            x:Name="Nav"
         ExpandedModeThresholdWidth="900"
         IsBackButtonVisible="Collapsed"
         IsSettingsVisible="False"
@@ -566,6 +609,19 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <NavigationView.MenuItems>
+            <NavigationViewItem Content="Favoritos" Tag="Favorites">
+                <NavigationViewItem.Icon>
+                    <FontIcon Foreground="{ThemeResource TetaFavoritesBrush}" Glyph="&#xE735;" />
+                </NavigationViewItem.Icon>
+                <NavigationViewItem.InfoBadge>
+                    <InfoBadge
+                        Background="Transparent"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.FavoritesCount), Mode=OneWay}"
+                        Value="{x:Bind ViewModel.FavoritesCount, Mode=OneWay}" />
+                </NavigationViewItem.InfoBadge>
+            </NavigationViewItem>
+            <NavigationViewItemSeparator />
             <NavigationViewItem Content="Entrada" Tag="Inbox">
                 <NavigationViewItem.Icon>
                     <FontIcon Foreground="{ThemeResource TetaInboxBrush}" Glyph="&#xE715;" />
@@ -732,48 +788,114 @@
                     </Button>
                 </Grid>
 
-                <!-- The tags in the list: one line that scrolls sideways, in the flow above the rows.
-                     The bottom padding keeps the chips clear of the scroll bar. -->
-                <ScrollViewer
-                    Grid.Row="1"
-                    Margin="10,0,10,4"
-                    HorizontalScrollBarVisibility="Auto"
-                    HorizontalScrollMode="Enabled"
-                    VerticalScrollBarVisibility="Disabled"
-                    VerticalScrollMode="Disabled"
-                    Visibility="{x:Bind local:Ui.Visible(ViewModel.HasTags), Mode=OneWay}">
-                    <ItemsControl
-                        Padding="0,0,0,10"
-                        AutomationProperties.Name="Filtrar por etiqueta"
-                        IsTabStop="False"
-                        ItemsSource="{x:Bind ViewModel.Tags}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="6" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:TagChip">
-                                <ToggleButton
-                                    AutomationProperties.Name="{x:Bind Label}"
-                                    Checked="TagChip_Toggled"
-                                    IsChecked="{x:Bind IsActive, Mode=OneWay}"
-                                    Style="{StaticResource TagChip}"
-                                    ToolTipService.ToolTip="Mostrar só as tarefas com esta etiqueta"
-                                    Unchecked="TagChip_Toggled">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Ellipse
-                                            Width="8"
-                                            Height="8"
-                                            VerticalAlignment="Center"
-                                            Fill="{x:Bind local:Ui.TagBrush(Name)}" />
-                                        <TextBlock Text="{x:Bind Label}" />
-                                    </StackPanel>
-                                </ToggleButton>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                <!-- Filters above the list: Logbook date filter and/or tag chips -->
+                <StackPanel Grid.Row="1">
+                    <!-- Logbook day filter: segmented pill capsule + calendar date picker -->
+                    <StackPanel
+                        Margin="10,0,10,12"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.IsLogbookView), Mode=OneWay}">
+                        <Border
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            CornerRadius="14"
+                            Padding="3">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button
+                                    Style="{StaticResource GhostButton}"
+                                    Padding="12,4"
+                                    CornerRadius="11"
+                                    Background="{x:Bind local:Ui.LogbookPillBg(ViewModel.LogbookFilterMode, 0), Mode=OneWay}"
+                                    Foreground="{x:Bind local:Ui.LogbookPillFg(ViewModel.LogbookFilterMode, 0), Mode=OneWay}"
+                                    Click="LogbookFilterAll_Click">
+                                    <TextBlock Text="Todos" FontSize="12" FontWeight="SemiBold" />
+                                 </Button>
+                                 <Button
+                                     Style="{StaticResource GhostButton}"
+                                     Padding="12,4"
+                                     CornerRadius="11"
+                                     Background="{x:Bind local:Ui.LogbookPillBg(ViewModel.LogbookFilterMode, 1), Mode=OneWay}"
+                                     Foreground="{x:Bind local:Ui.LogbookPillFg(ViewModel.LogbookFilterMode, 1), Mode=OneWay}"
+                                     Click="LogbookFilterToday_Click">
+                                     <TextBlock Text="Hoje" FontSize="12" FontWeight="SemiBold" />
+                                 </Button>
+                                 <Button
+                                     Style="{StaticResource GhostButton}"
+                                     Padding="12,4"
+                                     CornerRadius="11"
+                                     Background="{x:Bind local:Ui.LogbookPillBg(ViewModel.LogbookFilterMode, 2), Mode=OneWay}"
+                                     Foreground="{x:Bind local:Ui.LogbookPillFg(ViewModel.LogbookFilterMode, 2), Mode=OneWay}"
+                                     Click="LogbookFilterYesterday_Click">
+                                     <TextBlock Text="Ontem" FontSize="12" FontWeight="SemiBold" />
+                                 </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <CalendarDatePicker
+                            x:Name="LogbookDatePicker"
+                            VerticalAlignment="Center"
+                            PlaceholderText="Outro dia…"
+                            Date="{x:Bind ViewModel.LogbookDate, Mode=TwoWay}"
+                            DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                            IsTodayHighlighted="True" />
+
+                        <Button
+                            Style="{StaticResource GhostButton}"
+                            VerticalAlignment="Center"
+                            Padding="8,4"
+                            CornerRadius="12"
+                            Click="LogbookFilterAll_Click"
+                            ToolTipService.ToolTip="Mostrar todos os dias"
+                            Visibility="{x:Bind local:Ui.Visible(ViewModel.HasLogbookDateFilter), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon FontSize="11" Glyph="&#xE711;" />
+                                <TextBlock FontSize="12" Text="Limpar filtro" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- The tags in the list: one line that scrolls sideways, in the flow above the rows.
+                         The bottom padding keeps the chips clear of the scroll bar. -->
+                    <ScrollViewer
+                        Margin="10,0,10,4"
+                        HorizontalScrollBarVisibility="Auto"
+                        HorizontalScrollMode="Enabled"
+                        VerticalScrollBarVisibility="Disabled"
+                        VerticalScrollMode="Disabled"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.HasTags), Mode=OneWay}">
+                        <ItemsControl
+                            Padding="0,0,0,10"
+                            AutomationProperties.Name="Filtrar por etiqueta"
+                            IsTabStop="False"
+                            ItemsSource="{x:Bind ViewModel.Tags}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TagChip">
+                                    <ToggleButton
+                                        AutomationProperties.Name="{x:Bind Label}"
+                                        Checked="TagChip_Toggled"
+                                        IsChecked="{x:Bind IsActive, Mode=OneWay}"
+                                        Style="{StaticResource TagChip}"
+                                        ToolTipService.ToolTip="Mostrar só as tarefas com esta etiqueta"
+                                        Unchecked="TagChip_Toggled">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Ellipse
+                                                Width="8"
+                                                Height="8"
+                                                VerticalAlignment="Center"
+                                                Fill="{x:Bind local:Ui.TagBrush(Name)}" />
+                                            <TextBlock Text="{x:Bind Label}" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
 
                 <!-- Messages sit in the flow, above the list, never on top of it. -->
                 <StackPanel Grid.Row="2" Margin="10,0,10,0">
@@ -815,282 +937,405 @@
                         <TransitionCollection />
                     </ListView.ItemContainerTransitions>
 
-                    <!-- The composer scrolls with the list, so however tall it gets it can't cover or squeeze it. -->
+                    <!-- Small top margin for task list -->
                     <ListView.Header>
-                        <StackPanel>
-                            <Border
-                                x:Name="Composer"
-                                x:Load="False"
-                                Margin="0,0,0,12"
-                                Padding="16,14,16,12"
-                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                KeyDown="Composer_KeyDown"
-                                PreviewKeyDown="Composer_PreviewKeyDown"
-                                Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.IsOpen), Mode=OneWay}">
-                                <Border.Resources>
-                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
-                                </Border.Resources>
-
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Ellipse
-                                        Width="18"
-                                        Height="18"
-                                        Margin="0,7,0,0"
-                                        VerticalAlignment="Top"
-                                        Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
-                                        StrokeThickness="1.25" />
-
-                                    <StackPanel Grid.Column="1" Spacing="14">
-                                        <StackPanel Spacing="2">
-                                            <TextBox
-                                                x:Name="ComposerTitle"
-                                                AutomationProperties.Name="Título da tarefa"
-                                                FontSize="15"
-                                                FontWeight="SemiBold"
-                                                KeyDown="SingleLine_KeyDown"
-                                                MaxLength="500"
-                                                PlaceholderText="Nova tarefa"
-                                                Style="{StaticResource BareTextBox}"
-                                                Text="{x:Bind ViewModel.Composer.Draft.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                            <TextBox
-                                                AcceptsReturn="True"
-                                                AutomationProperties.Name="Notas"
-                                                FontSize="13"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                MaxLength="10000"
-                                                PlaceholderText="Notas"
-                                                Style="{StaticResource BareTextBox}"
-                                                Text="{x:Bind ViewModel.Composer.Draft.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                TextWrapping="Wrap" />
-                                        </StackPanel>
-
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource Caption}" Text="LISTA" />
-                                            <DropDownButton AutomationProperties.Name="Lista">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon FontSize="13" Glyph="&#xE8FD;" />
-                                                    <TextBlock
-                                                        MaxWidth="260"
-                                                        Text="{x:Bind ViewModel.Composer.ProjectLabel, Mode=OneWay}"
-                                                        TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-                                                <DropDownButton.Flyout>
-                                                    <MenuFlyout Opening="ComposerListMenu_Opening" Placement="BottomEdgeAlignedLeft" />
-                                                </DropDownButton.Flyout>
-                                            </DropDownButton>
-                                        </StackPanel>
-
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource Caption}" Text="QUANDO" />
-                                            <VariableSizedWrapGrid
-                                                x:Name="WhenChips"
-                                                ItemHeight="38"
-                                                ItemWidth="156"
-                                                Orientation="Horizontal"
-                                                TabFocusNavigation="Once"
-                                                XYFocusKeyboardNavigation="Enabled">
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Inbox">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE715;" />
-                                                        <TextBlock Text="Entrada" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Today">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE735;" />
-                                                        <TextBlock Text="Hoje" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Evening">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE708;" />
-                                                        <TextBlock Text="Esta noite" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Tomorrow">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE787;" />
-                                                        <TextBlock Text="Amanhã" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Date">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE8BF;" />
-                                                        <TextBlock Text="Escolher dia" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Anytime">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE81E;" />
-                                                        <TextBlock Text="A qualquer altura" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                                <RadioButton Checked="WhenChip_Checked" GroupName="When" Style="{StaticResource ChipRadioButton}" Tag="Someday">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon FontSize="13" Glyph="&#xE7B8;" />
-                                                        <TextBlock Text="Algum dia" />
-                                                    </StackPanel>
-                                                </RadioButton>
-                                            </VariableSizedWrapGrid>
-                                            <CalendarDatePicker
-                                                x:Name="DatePicker"
-                                                Margin="0,2,0,0"
-                                                x:Load="{x:Bind ViewModel.Composer.IsDateChoice, Mode=OneWay}"
-                                                AutomationProperties.Name="Dia"
-                                                Date="{x:Bind ViewModel.Composer.DateValue, Mode=TwoWay}"
-                                                FirstDayOfWeek="Monday"
-                                                MinDate="{x:Bind ViewModel.Composer.MinDate, Mode=OneWay}"
-                                                PlaceholderText="Escolhe o dia" />
-                                        </StackPanel>
-
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource Caption}" Text="PRAZO" />
-                                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                                <CalendarDatePicker
-                                                    AutomationProperties.Name="Prazo"
-                                                    Date="{x:Bind ViewModel.Composer.DeadlineValue, Mode=TwoWay}"
-                                                    FirstDayOfWeek="Monday"
-                                                    MinDate="{x:Bind ViewModel.Composer.MinDate, Mode=OneWay}"
-                                                    PlaceholderText="Sem prazo" />
-                                                <Button
-                                                    VerticalAlignment="Center"
-                                                    AutomationProperties.Name="Tirar o prazo"
-                                                    Click="ClearDeadline_Click"
-                                                    Style="{StaticResource GhostButton}"
-                                                    ToolTipService.ToolTip="Tirar o prazo"
-                                                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasDeadline), Mode=OneWay}">
-                                                    <FontIcon FontSize="10" Glyph="&#xE711;" />
-                                                </Button>
-                                            </StackPanel>
-                                        </StackPanel>
-
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
-                                            <ItemsControl
-                                                Margin="0,0,0,6"
-                                                IsTabStop="False"
-                                                ItemTemplate="{StaticResource EditTagTemplate}"
-                                                ItemsSource="{x:Bind ViewModel.Composer.Draft.TagList, Mode=OneWay}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Orientation="Horizontal" Spacing="6" />
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                            </ItemsControl>
-                                            <!-- Suggests the tags already in use; Enter (or a suggestion) adds one. -->
-                                            <AutoSuggestBox
-                                                AutomationProperties.Name="Etiquetas"
-                                                PlaceholderText="Adicionar etiqueta"
-                                                QuerySubmitted="ComposerTag_QuerySubmitted"
-                                                Text="{x:Bind ViewModel.Composer.Draft.PendingTag, Mode=TwoWay}"
-                                                TextChanged="TagBox_TextChanged"
-                                                UpdateTextOnSelect="True" />
-                                        </StackPanel>
-
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
-                                            <ItemsControl
-                                                x:Name="ComposerChecklists"
-                                                IsTabStop="False"
-                                                ItemTemplate="{StaticResource DraftChecklistGroupTemplate}"
-                                                ItemsSource="{x:Bind ViewModel.Composer.Draft.Checklists}" />
-                                            <Button
-                                                AutomationProperties.Name="Adicionar checklist"
-                                                Click="AddChecklist_Click"
-                                                Style="{StaticResource GhostButton}">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon FontSize="12" Glyph="&#xE710;" />
-                                                    <TextBlock Text="Adicionar checklist" />
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-
-                                        <Grid
-                                            Padding="0,10,0,0"
-                                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                            BorderThickness="0,1,0,0"
-                                            ColumnSpacing="12">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="12"
-                                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                                Text="{x:Bind ViewModel.Composer.Error, Mode=OneWay}"
-                                                TextWrapping="Wrap"
-                                                Visibility="{x:Bind local:Ui.VisibleIf(ViewModel.Composer.Error), Mode=OneWay}" />
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="12"
-                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                                Text="Enter: criar e continuar · Ctrl+Enter: criar e fechar · Esc: fechar"
-                                                TextWrapping="Wrap"
-                                                Visibility="{x:Bind local:Ui.CollapsedIf(ViewModel.Composer.Error), Mode=OneWay}" />
-                                            <StackPanel
-                                                Grid.Column="1"
-                                                VerticalAlignment="Center"
-                                                Orientation="Horizontal"
-                                                Spacing="8">
-                                                <Button Click="Discard_Click" Content="Descartar" />
-                                                <Button
-                                                    Click="Create_Click"
-                                                    Content="Criar tarefa"
-                                                    IsEnabled="{x:Bind ViewModel.Composer.CanCreate, Mode=OneWay}"
-                                                    Style="{StaticResource AccentButtonStyle}" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </StackPanel>
+                        <Border Height="8" />
                     </ListView.Header>
 
-                    <!-- The empty message sits below the composer, in the flow. -->
+                    <!-- Bottom spacing when scrolling through tasks -->
                     <ListView.Footer>
-                        <StackPanel Padding="0,0,0,48">
-                            <StackPanel
-                                Margin="0,48,0,0"
-                                HorizontalAlignment="Center"
-                                Spacing="6"
-                                Visibility="{x:Bind local:Ui.Visible(ViewModel.IsEmpty), Mode=OneWay}">
-                                <FontIcon
-                                    Margin="0,0,0,6"
-                                    FontSize="40"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    Glyph="{x:Bind ViewModel.Glyph, Mode=OneWay}" />
-                                <TextBlock
-                                    HorizontalAlignment="Center"
-                                    FontSize="16"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="{x:Bind ViewModel.EmptyTitle, Mode=OneWay}" />
-                                <TextBlock
-                                    MaxWidth="360"
-                                    HorizontalAlignment="Center"
-                                    FontSize="13"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    Text="{x:Bind ViewModel.EmptyHint, Mode=OneWay}"
-                                    TextAlignment="Center"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                        </StackPanel>
+                        <Border Height="48" />
                     </ListView.Footer>
                 </ListView>
+
+                <!-- Centered empty state for all list views and search -->
+                <Grid
+                    Grid.Row="3"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    IsHitTestVisible="False"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.IsEmpty), Mode=OneWay}">
+                    <StackPanel
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="6"
+                        Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Composer.IsOpen), Mode=OneWay}">
+                        <FontIcon
+                            Margin="0,0,0,6"
+                            FontSize="40"
+                            HorizontalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Glyph="{x:Bind ViewModel.Glyph, Mode=OneWay}" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind ViewModel.EmptyTitle, Mode=OneWay}"
+                            TextAlignment="Center" />
+                        <TextBlock
+                            MaxWidth="360"
+                            HorizontalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Text="{x:Bind ViewModel.EmptyHint, Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
             </Grid>
         </Grid>
     </NavigationView>
+
+    <!-- Floating Pop-up Modal GUI for Task Creation -->
+    <Grid
+        x:Name="ComposerModal"
+        Background="#B8080C14"
+        Canvas.ZIndex="1000"
+        Tapped="ComposerBackdrop_Tapped"
+        KeyDown="Composer_KeyDown"
+        PreviewKeyDown="Composer_PreviewKeyDown"
+        Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.IsOpen), Mode=OneWay}">
+
+        <Border
+            x:Name="Composer"
+            Width="720"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            CornerRadius="16"
+            Padding="28,26,28,22"
+            Background="{ThemeResource ComposerModalCardBackground}"
+            BorderBrush="{ThemeResource ComposerModalCardBorder}"
+            BorderThickness="1"
+            Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.IsOpen), Mode=OneWay}">
+            <Border.Resources>
+                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+            </Border.Resources>
+
+            <StackPanel Spacing="0">
+                <!-- Title -->
+                <TextBox
+                    x:Name="ComposerTitle"
+                    AutomationProperties.Name="Título da tarefa"
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    KeyDown="SingleLine_KeyDown"
+                    MaxLength="500"
+                    PlaceholderText="O que precisas de fazer?"
+                    Style="{StaticResource ComposerTextBox}"
+                    Text="{x:Bind ViewModel.Composer.Draft.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                <!-- Thin divider line under title -->
+                <Border Margin="0,10,0,12" Height="1" Background="{ThemeResource ComposerModalDivider}" />
+
+                <!-- Notes with comfortable min-height -->
+                <TextBox
+                    AcceptsReturn="True"
+                    AutomationProperties.Name="Notas"
+                    FontSize="14"
+                    MinHeight="72"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    MaxLength="10000"
+                    PlaceholderText="Notas..."
+                    Style="{StaticResource ComposerTextBox}"
+                    Text="{x:Bind ViewModel.Composer.Draft.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap" />
+
+                <!-- Subtasks: draft subtasks added to the parent task -->
+                <StackPanel
+                    x:Name="ComposerSubtasks"
+                    Margin="0,10,0,4"
+                    Spacing="8"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.Draft.HasSubtasksSection), Mode=OneWay}">
+                    <TextBlock Style="{StaticResource Caption}" Text="↳ SUBTAREFAS" />
+                    <ItemsControl
+                        IsTabStop="False"
+                        ItemsSource="{x:Bind ViewModel.Composer.Draft.Subtasks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="t:DraftSubtaskItem">
+                                <Grid ColumnSpacing="8" Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse
+                                        Width="14"
+                                        Height="14"
+                                        VerticalAlignment="Center"
+                                        Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                        StrokeThickness="1" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        Style="{StaticResource ComposerTextBox}"
+                                        FontSize="13"
+                                        Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button
+                                        Grid.Column="2"
+                                        Style="{StaticResource GhostButton}"
+                                        Padding="4"
+                                        Click="RemoveComposerSubtask_Click"
+                                        ToolTipService.ToolTip="Remover subtarefa">
+                                        <FontIcon FontSize="10" Glyph="&#xE711;" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnSpacing="8" Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Width="14"
+                            VerticalAlignment="Center"
+                            FontSize="11"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Glyph="&#xE710;" />
+                        <TextBox
+                            x:Name="NewComposerSubtask"
+                            Grid.Column="1"
+                            AutomationProperties.Name="Nova subtarefa"
+                            FontSize="13"
+                            KeyDown="NewComposerSubtask_KeyDown"
+                            MaxLength="500"
+                            PlaceholderText="Adicionar subtarefa (Enter)"
+                            Style="{StaticResource ComposerTextBox}"
+                            Text="{x:Bind ViewModel.Composer.Draft.PendingSubtask, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                </StackPanel>
+
+                <!-- Checklists: draft checklists added to the task -->
+                <StackPanel
+                    Margin="0,10,0,4"
+                    Spacing="8"
+                    Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.Composer.Draft.Checklists.Count), Mode=OneWay}">
+                    <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
+                    <ItemsControl
+                        x:Name="ComposerChecklists"
+                        IsTabStop="False"
+                        ItemTemplate="{StaticResource DraftChecklistGroupTemplate}"
+                        ItemsSource="{x:Bind ViewModel.Composer.Draft.Checklists}" />
+                </StackPanel>
+
+                <!-- Tag chips: shown when draft has tags -->
+                <ItemsControl
+                    Margin="0,8,0,0"
+                    IsTabStop="False"
+                    ItemTemplate="{StaticResource EditTagTemplate}"
+                    ItemsSource="{x:Bind ViewModel.Composer.Draft.TagList, Mode=OneWay}"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasTags), Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+
+                <!-- Thin divider line above toolbar -->
+                <Border Margin="0,16,0,14" Height="1" Background="{ThemeResource ComposerModalDivider}" />
+
+                <!-- Metadata Toolbar: compact pill capsule buttons in a single row without scrollbar -->
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <!-- Quando -->
+                    <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Quando">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{x:Bind local:Ui.ComposerWhenBrush(ViewModel.Composer.Draft.When), Mode=OneWay}" Glyph="{x:Bind ViewModel.Composer.WhenGlyph, Mode=OneWay}" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.WhenLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Entrada" Click="ComposerWhen_Click" Tag="Inbox">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaInboxBrush}" Glyph="&#xE715;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Hoje" Click="ComposerWhen_Click" Tag="Today">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaTodayBrush}" Glyph="&#xE735;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Esta noite" Click="ComposerWhen_Click" Tag="Evening">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaEveningBrush}" Glyph="&#xE708;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Amanhã" Click="ComposerWhen_Click" Tag="Tomorrow">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaUpcomingBrush}" Glyph="&#xE787;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="A qualquer altura" Click="ComposerWhen_Click" Tag="Anytime">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaAnytimeBrush}" Glyph="&#xE81E;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Algum dia" Click="ComposerWhen_Click" Tag="Someday">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaSomedayBrush}" Glyph="&#xE7B8;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Escolher dia..." Click="ComposerWhen_Click" Tag="Date">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8BF;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- DatePicker when 'Escolher dia' selected -->
+                    <CalendarDatePicker
+                        x:Name="DatePicker"
+                        Width="130"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.IsDateChoice), Mode=OneWay}"
+                        Date="{x:Bind ViewModel.Composer.DateValue, Mode=TwoWay}"
+                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                        FirstDayOfWeek="Monday"
+                        MinDate="{x:Bind ViewModel.Composer.MinDate, Mode=OneWay}"
+                        PlaceholderText="Escolhe o dia" />
+
+                    <!-- Lista -->
+                    <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Lista">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8FD;" />
+                            <TextBlock FontSize="12" MaxWidth="140" Text="{x:Bind ViewModel.Composer.ProjectLabel, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Opening="ComposerListMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Prazo -->
+                    <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Prazo">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE7C1;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.DeadlineLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Spacing="8" Width="220">
+                                    <TextBlock Style="{StaticResource Caption}" Text="PRAZO" />
+                                    <CalendarDatePicker
+                                        Date="{x:Bind ViewModel.Composer.DeadlineValue, Mode=TwoWay}"
+                                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                                        FirstDayOfWeek="Monday"
+                                        MinDate="{x:Bind ViewModel.Composer.MinDate, Mode=OneWay}"
+                                        PlaceholderText="Sem prazo"
+                                        HorizontalAlignment="Stretch" />
+                                    <Button
+                                        Content="Limpar prazo"
+                                        Click="ClearDeadline_Click"
+                                        Style="{StaticResource GhostButton}"
+                                        HorizontalAlignment="Stretch"
+                                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasDeadline), Mode=OneWay}" />
+                                </StackPanel>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Etiquetas -->
+                    <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Etiquetas">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8EC;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.TagsLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Spacing="8" Width="240">
+                                    <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
+                                    <ItemsControl
+                                        IsTabStop="False"
+                                        ItemTemplate="{StaticResource EditTagTemplate}"
+                                        ItemsSource="{x:Bind ViewModel.Composer.Draft.TagList, Mode=OneWay}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <AutoSuggestBox
+                                        PlaceholderText="Adicionar etiqueta"
+                                        QuerySubmitted="ComposerTag_QuerySubmitted"
+                                        Text="{x:Bind ViewModel.Composer.Draft.PendingTag, Mode=TwoWay}"
+                                        TextChanged="TagBox_TextChanged"
+                                        UpdateTextOnSelect="True" />
+                                </StackPanel>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Subtarefas -->
+                    <Button
+                        Style="{StaticResource SubtlePillButton}"
+                        Background="{x:Bind local:Ui.PillHighlightBg(ViewModel.Composer.HasSubtasks), Mode=OneWay}"
+                        Click="ToggleComposerSubtasks_Click"
+                        AutomationProperties.Name="Subtarefas"
+                        ToolTipService.ToolTip="Adicionar subtarefas">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8FD;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.SubtasksLabel, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Checklist -->
+                    <Button
+                        Style="{StaticResource SubtlePillButton}"
+                        Click="AddChecklist_Click"
+                        AutomationProperties.Name="Adicionar checklist"
+                        ToolTipService.ToolTip="Adicionar uma checklist">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE710;" />
+                            <TextBlock FontSize="12" Text="+ Checklist" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Thin divider line above footer -->
+                <Border Margin="0,16,0,16" Height="1" Background="{ThemeResource ComposerModalDivider}" />
+
+                <!-- Footer: Error/Shortcuts on left, Action buttons on right -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Text="{x:Bind ViewModel.Composer.Error, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind local:Ui.VisibleIf(ViewModel.Composer.Error), Mode=OneWay}" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Text="Enter para criar · Esc para fechar"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind local:Ui.CollapsedIf(ViewModel.Composer.Error), Mode=OneWay}" />
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="10">
+                        <Button
+                            Click="Discard_Click"
+                            Content="Cancelar"
+                            Background="{ThemeResource ComposerModalGhostBackground}"
+                            BorderThickness="1"
+                            BorderBrush="{ThemeResource ComposerModalPillBorder}"
+                            Padding="18,7"
+                            CornerRadius="14"
+                            FontSize="13" />
+                        <Button
+                            Click="Create_Click"
+                            Content="Criar tarefa"
+                            IsEnabled="{x:Bind ViewModel.Composer.CanCreate, Mode=OneWay}"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Padding="22,7"
+                            CornerRadius="14"
+                            FontSize="13"
+                            FontWeight="SemiBold" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Grid>
 </Page>

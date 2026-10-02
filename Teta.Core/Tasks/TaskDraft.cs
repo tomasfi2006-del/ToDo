@@ -61,6 +61,31 @@ public sealed partial class TaskDraft : ObservableObject
     /// <summary>The checklists being written, each with a title and items.</summary>
     public ObservableCollection<DraftChecklist> Checklists { get; } = [];
 
+    /// <summary>Subtasks being written for this task.</summary>
+    public ObservableCollection<DraftSubtaskItem> Subtasks { get; } = [];
+
+    [ObservableProperty]
+    public partial string PendingSubtask { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasSubtasksSection { get; set; }
+
+    public void AddPendingSubtask()
+    {
+        if (CleanTitle(PendingSubtask) is { Length: > 0 } title)
+        {
+            Subtasks.Add(new DraftSubtaskItem(title));
+            HasSubtasksSection = true;
+        }
+        PendingSubtask = "";
+    }
+
+    public IReadOnlyList<string> CollectSubtasks() =>
+        Subtasks.Select(s => s.Title.Trim())
+                .Append(PendingSubtask?.Trim() ?? "")
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .ToList();
+
     public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
 
     /// <summary>
@@ -69,7 +94,8 @@ public sealed partial class TaskDraft : ObservableObject
     /// </summary>
     public bool IsDirty =>
         HasTitle || !string.IsNullOrWhiteSpace(Notes) || !string.IsNullOrWhiteSpace(Tags) || !string.IsNullOrWhiteSpace(PendingTag) ||
-        Date is not null || Deadline is not null || Checklists.Any(c => !c.IsEmpty);
+        Date is not null || Deadline is not null || Checklists.Any(c => !c.IsEmpty) ||
+        Subtasks.Count > 0 || !string.IsNullOrWhiteSpace(PendingSubtask);
 
     /// <summary>The first thing stopping the draft from becoming a task.</summary>
     public DraftProblem Check(DateOnly today)
@@ -140,6 +166,9 @@ public sealed partial class TaskDraft : ObservableObject
         Date = null;
         Deadline = null;
         Checklists.Clear();
+        Subtasks.Clear();
+        PendingSubtask = "";
+        HasSubtasksSection = false;
         ProjectId = projectId;
         When = when;
     }
@@ -212,3 +241,12 @@ public sealed partial class DraftChecklistItem : ObservableObject
     [ObservableProperty]
     public partial string Text { get; set; }
 }
+
+public sealed partial class DraftSubtaskItem : ObservableObject
+{
+    public DraftSubtaskItem(string title = "") => Title = title;
+
+    [ObservableProperty]
+    public partial string Title { get; set; }
+}
+

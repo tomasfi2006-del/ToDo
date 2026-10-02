@@ -47,7 +47,7 @@ public class TaskViewsTests
 
         Assert.False(TaskViews.Shows(ViewKind.Today, done, Today));
         Assert.False(TaskViews.Shows(ViewKind.Inbox, trashed, Today));
-        Assert.Equal((0, 0), TaskViews.Counts([done, trashed], Today));
+        Assert.Equal((0, 0, 0), TaskViews.Counts([done, trashed], Today));
     }
 
     [Fact]
@@ -120,6 +120,30 @@ public class TaskViewsTests
             Task("later", WhenKind.Upcoming, Today.AddDays(2)),
         };
 
-        Assert.Equal((2, 2), TaskViews.Counts(items, Today));
+        Assert.Equal((2, 2, 0), TaskViews.Counts(items, Today));
+    }
+
+    [Fact]
+    public void Favorites_shows_favorited_open_tasks_and_counts_them()
+    {
+        var fav1 = Task("fav 1", WhenKind.Inbox);
+        fav1.IsFavorite = true;
+        var fav2 = Task("fav 2", WhenKind.Today);
+        fav2.IsFavorite = true;
+        var favDone = Task("fav done", WhenKind.Today);
+        favDone.IsFavorite = true;
+        favDone.IsDone = true;
+        var notFav = Task("not fav", WhenKind.Today);
+
+        Assert.True(TaskViews.Shows(ViewKind.Favorites, fav1, Today));
+        Assert.True(TaskViews.Shows(ViewKind.Favorites, fav2, Today));
+        Assert.False(TaskViews.Shows(ViewKind.Favorites, favDone, Today));
+        Assert.False(TaskViews.Shows(ViewKind.Favorites, notFav, Today));
+
+        var counts = TaskViews.Counts([fav1, fav2, favDone, notFav], Today);
+        Assert.Equal(1, counts.Inbox);
+        Assert.Equal(2, counts.Today); // fav2 and notFav are open Today tasks
+        Assert.Equal(2, counts.Favorites); // fav1 and fav2 are open favorite tasks
     }
 }
+

@@ -85,15 +85,18 @@ public class TaskSearchTests
         var inbox = new TodoItem { Title = "x entrada" };
         var soon = new TodoItem { Title = "x amanhã", When = WhenKind.Upcoming, ScheduledDate = Today.AddDays(1) };
         var due = new TodoItem { Title = "x hoje", When = WhenKind.Upcoming, ScheduledDate = Today };
+        var anytime = new TodoItem { Title = "x qualquer", When = WhenKind.Anytime };
         var doneToday = new TodoItem { Title = "x feito", When = WhenKind.Anytime };
         doneToday.SetDone(true, Now);
 
-        var sections = TaskSearch.Find([someday, later, inbox, soon, due, doneToday], "x", Today);
+        var sections = TaskSearch.Find([someday, later, inbox, soon, due, anytime, doneToday], "x", Today);
 
-        Assert.Equal(["Entrada", "Hoje", "Próximos", "A qualquer altura", "Algum dia"], sections.Select(s => s.Title));
+        Assert.Equal(["Entrada", "Hoje", "Próximos", "A qualquer altura", "Algum dia", "Registo"], sections.Select(s => s.Title));
         Assert.Equal([soon, later], sections[2].Items);
         Assert.Equal([due], sections[1].Items);
-        Assert.Equal([doneToday], sections[3].Items);
+        Assert.Equal([anytime], sections[3].Items);
+        Assert.Equal([someday], sections[4].Items);
+        Assert.Equal([doneToday], sections[5].Items);
         Assert.Equal(sections.Count, sections.Select(s => s.Key).Distinct().Count());
     }
 }

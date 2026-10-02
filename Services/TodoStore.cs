@@ -26,6 +26,7 @@ public sealed class TodoStore
     [
         nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.When), nameof(TodoItem.IsEvening),
         nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline), nameof(TodoItem.Tags), nameof(TodoItem.IsDone),
+        nameof(TodoItem.IsFavorite),
         nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ProjectId),
         nameof(TodoItem.ParentId), nameof(TodoItem.Order), nameof(TodoItem.ChecklistSummary),
     ];
@@ -214,6 +215,10 @@ public sealed class TodoStore
         LoadStatus = result.Status;
         BackupPath = result.BackupPath;
         IsReady = true;
+
+        var expired = TaskCleanup.Expired(_items, DateTimeOffset.Now, 30);
+        if (expired.Count > 0)
+            Remove(expired);
     }
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)

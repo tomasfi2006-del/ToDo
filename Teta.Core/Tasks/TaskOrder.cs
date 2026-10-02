@@ -64,6 +64,10 @@ public static class TaskOrder
     {
         switch (view)
         {
+            case ViewKind.Favorites:
+                foreach (var item in items)
+                    item.IsFavorite = true;
+                break;
             case ViewKind.Inbox:
                 BulkOps.Choose(items, WhenChoice.Inbox, null, today);
                 break;

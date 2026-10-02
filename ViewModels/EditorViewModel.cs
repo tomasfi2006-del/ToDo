@@ -21,12 +21,22 @@ public sealed partial class EditorViewModel : ObservableObject
 
     /// <summary>The task in the pane, or null when the pane is closed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue))]
     public partial TodoItem? Item { get; set; }
 
     public bool IsOpen => Item is not null;
 
     public bool IsTrashed => Item?.IsTrashed == true;
+
+    public bool IsFavorite
+    {
+        get => Item?.IsFavorite == true;
+        set
+        {
+            if (Item is not null && Item.IsFavorite != value)
+                Item.IsFavorite = value;
+        }
+    }
 
     /// <summary>The "Quando" chip that's picked. Picking "Escolher dia" waits for the day.</summary>
     [ObservableProperty]
@@ -132,6 +142,9 @@ public sealed partial class EditorViewModel : ObservableObject
                 break;
             case nameof(TodoItem.IsTrashed):
                 OnPropertyChanged(nameof(IsTrashed));
+                break;
+            case nameof(TodoItem.IsFavorite):
+                OnPropertyChanged(nameof(IsFavorite));
                 break;
         }
     }

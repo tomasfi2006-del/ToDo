@@ -103,7 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<TagChip> Tags { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks), nameof(CanReorder))]
+    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(IsLogbookView), nameof(CanAddTasks), nameof(CanReorder))]
     public partial ViewKind View { get; set; }
 
     /// <summary>The list on screen when <see cref="View"/> is <see cref="ViewKind.Project"/>.</summary>
@@ -116,7 +116,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Search results are on screen instead of <see cref="View"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks), nameof(CanReorder))]
+    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(IsLogbookView), nameof(CanAddTasks), nameof(CanReorder))]
     public partial bool IsSearching { get; set; }
 
     /// <summary>The Trash is on screen.</summary>
@@ -124,6 +124,32 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>One of the user's own lists is on screen.</summary>
     public bool IsProjectView => View == ViewKind.Project && !IsSearching;
+
+    /// <summary>The Logbook is on screen.</summary>
+    public bool IsLogbookView => View == ViewKind.Logbook && !IsSearching;
+
+    /// <summary>The day filter for the Logbook.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLogbookDateFilter), nameof(LogbookFilterMode))]
+    public partial DateTimeOffset? LogbookDate { get; set; }
+
+    public DateOnly? LogbookDayFilter => DateConvert.ToDay(LogbookDate);
+
+    public bool HasLogbookDateFilter => LogbookDayFilter is not null;
+
+    public int LogbookFilterMode => LogbookDayFilter switch
+    {
+        null => 0,
+        var d when d == _today => 1,
+        var d when d == _today.AddDays(-1) => 2,
+        _ => 3,
+    };
+
+    partial void OnLogbookDateChanged(DateTimeOffset? value) => Refresh(reset: false);
+
+    public void SetLogbookFilterAll() => LogbookDate = null;
+    public void SetLogbookFilterToday() => LogbookDate = DateConvert.ToOffset(_today);
+    public void SetLogbookFilterYesterday() => LogbookDate = DateConvert.ToOffset(_today.AddDays(-1));
 
     /// <summary>"Nova tarefa" fits what's on screen: not the Trash, not search results.</summary>
     public bool CanAddTasks => View != ViewKind.Trash && !IsSearching;
@@ -153,6 +179,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string EmptyHint { get; set; }
+
+    [ObservableProperty]
+    public partial int FavoritesCount { get; set; }
 
     [ObservableProperty]
     public partial int InboxCount { get; set; }
@@ -203,6 +232,8 @@ public sealed partial class MainViewModel : ObservableObject
         // would briefly select the old item.
         View = view;
         CurrentProject = view == ViewKind.Project ? project : null;
+        if (view != ViewKind.Logbook)
+            LogbookDate = null;
         Refresh(reset: true);
     }
 
@@ -231,6 +262,10 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>"Concluir as tarefas", or "Reabrir as tarefas" when all are done.</summary>
     [ObservableProperty]
     public partial string BulkDoneLabel { get; set; } = "";
+
+    /// <summary>"Marcar como favorito", or "Tirar dos favoritos" when all are favorited.</summary>
+    [ObservableProperty]
+    public partial string BulkFavoriteLabel { get; set; } = "";
 
     /// <summary>The "Quando" the selected tasks share, if they share one.</summary>
     [ObservableProperty]
@@ -263,6 +298,12 @@ public sealed partial class MainViewModel : ObservableObject
     public void BulkToggleDone()
     {
         BulkOps.SetDone(Store.Items, SelectedItems, !BulkOps.AllDone(SelectedItems), DateTimeOffset.Now);
+        DescribeSelection();
+    }
+
+    public void BulkToggleFavorite()
+    {
+        BulkOps.SetFavorite(SelectedItems, !BulkOps.AllFavorite(SelectedItems));
         DescribeSelection();
     }
 
@@ -305,6 +346,7 @@ public sealed partial class MainViewModel : ObservableObject
         var items = SelectedItems;
         SelectionTitle = items.Count == 1 ? "1 tarefa" : $"{items.Count} tarefas";
         BulkDoneLabel = BulkOps.AllDone(items) ? "Reabrir as tarefas" : "Concluir as tarefas";
+        BulkFavoriteLabel = BulkOps.AllFavorite(items) ? "Tirar dos favoritos" : "Marcar como favorito";
         SelectionWhen = items.Count == 0 ? null : BulkOps.CommonChoice(items, PtDates.Today());
         SelectionProjectLabel = items.Select(i => i.ProjectId).Distinct().Count() > 1
             ? "Várias listas"
@@ -357,6 +399,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Completes a task (and its open subtasks) or opens it again.</summary>
     public void ToggleDone(TodoItem item) => Subtasks.SetDone(Store.Items, item, !item.IsDone, DateTimeOffset.Now);
+
+    /// <summary>Favorites or unfavorites a task.</summary>
+    public void ToggleFavorite(TodoItem item) => item.IsFavorite = !item.IsFavorite;
 
     /// <summary>Moves a task (with its subtasks) to the trash, with a notice that can undo it.</summary>
     public void Trash(TodoItem item)
@@ -528,8 +573,10 @@ public sealed partial class MainViewModel : ObservableObject
             return false;
 
         var today = PtDates.Today();
+        var now = DateTimeOffset.Now;
         var draft = Composer.Draft;
-        var item = draft.TryCreate(today, DateTimeOffset.Now, out var problem);
+        var subtasks = draft.CollectSubtasks();
+        var item = draft.TryCreate(today, now, out var problem);
         if (item is null)
         {
             if (problem != DraftProblem.MissingTitle)
@@ -549,7 +596,15 @@ public sealed partial class MainViewModel : ObservableObject
         // A new task never hides behind the tag filter.
         if (_activeTag is { } tag && !TagText.Has(item.Tags, tag))
             _activeTag = null;
+        if (View == ViewKind.Favorites)
+            item.IsFavorite = true;
         Store.Add(item);
+
+        foreach (var subtaskTitle in subtasks)
+        {
+            var child = Subtasks.Create(item, subtaskTitle, now);
+            Store.Add(child);
+        }
 
         if (!TaskViews.Shows(View, item, today, CurrentProject?.Id))
             ShowCreatedNotice(item, today);
@@ -702,7 +757,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        (InboxCount, TodayCount) = TaskViews.Counts(Store.Items, today);
+        (InboxCount, TodayCount, FavoritesCount) = TaskViews.Counts(Store.Items, today);
         TrashCount = Store.Items.Count(i => i.IsTrashed);
         _progress = TaskViews.ListProgress(Store.Items);
         ShowProgress();
@@ -720,7 +775,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         else
         {
-            var shown = TaskViews.InView(Store.Items, View, today, CurrentProject?.Id);
+            var shown = TaskViews.InView(Store.Items, View, today, CurrentProject?.Id, View == ViewKind.Logbook ? LogbookDayFilter : null);
             // The bar offers every tag in the list, also while one of them filters it.
             ShowTags(View == ViewKind.Trash ? [] : TaskViews.TagsIn(shown));
             Func<TodoItem, bool>? keep = _activeTag is { } tag ? i => TagText.Has(i.Tags, tag) : null;
@@ -813,6 +868,7 @@ public sealed partial class MainViewModel : ObservableObject
         // The colour comes from the page's visual state for the list (theme-aware).
         Glyph = View switch
         {
+            ViewKind.Favorites => "\uE735",
             ViewKind.Inbox => "\uE715",
             ViewKind.Today => "\uE735",
             ViewKind.Upcoming => "\uE787",
@@ -828,18 +884,21 @@ public sealed partial class MainViewModel : ObservableObject
         Subtitle = View switch
         {
             ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (count > 0 ? " · " + tally : ""),
+            ViewKind.Logbook when LogbookDayFilter is { } day => PtDates.Capitalize(PtDates.Relative(day, today, longForm: true)) + (count > 0 ? " · " + tally : ""),
             ViewKind.Project when CurrentProject is { } project && _progress.TryGetValue(project.Id, out var p) => ListEntry.Describe(p.Done, p.Total),
             _ => tally,
         };
 
         (EmptyTitle, EmptyHint) = View switch
         {
+            ViewKind.Favorites => ("Sem tarefas favoritas", "Marca tarefas com a estrela para as teres sempre à mão."),
             ViewKind.Inbox => ("A entrada está vazia", "As tarefas sem dia nem lista ficam aqui. Carrega em Ctrl+N para criar uma."),
             ViewKind.Today => ("Nada para hoje", "Carrega em Ctrl+N para juntar uma tarefa ao dia."),
             ViewKind.Upcoming => ("Nada agendado", "As tarefas com dia marcado aparecem aqui, agrupadas por dia."),
             ViewKind.Anytime => ("Nada a qualquer altura", "Tarefas sem data, para fazer quando der jeito."),
             ViewKind.Someday => ("Nada para algum dia", "Ideias e planos para mais tarde ficam aqui."),
-            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui no dia seguinte, agrupadas pelo dia em que as acabaste."),
+            ViewKind.Logbook when LogbookDayFilter is not null => ("Nenhuma tarefa neste dia", "Não foram concluídas tarefas no dia selecionado."),
+            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui, agrupadas pelo dia em que as acabaste."),
             ViewKind.Project => ("A lista está vazia", "Carrega em Ctrl+N para juntar uma tarefa a esta lista."),
             _ => ("O lixo está vazio", "As tarefas apagadas ficam aqui até as restaurares ou esvaziares o lixo."),
         };

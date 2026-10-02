@@ -146,6 +146,7 @@ public sealed partial class MainPage : Page
     private void ApplyViewState()
     {
         ((RowTemplateSelector)Resources["RowSelector"]).InList = ViewModel.IsProjectView;
+        VisualStateManager.GoToState(Nav, ViewModel.IsSearching ? "Search" : ViewModel.View.ToString(), false);
         VisualStateManager.GoToState(this, ViewModel.IsSearching ? "Search" : ViewModel.View.ToString(), false);
     }
 
@@ -270,6 +271,16 @@ public sealed partial class MainPage : Page
             ViewModel.ToggleDone(item);
     }
 
+    private void Favorite_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TodoItem item)
+            ViewModel.ToggleFavorite(item);
+    }
+
+    private void LogbookFilterAll_Click(object sender, RoutedEventArgs e) => ViewModel.SetLogbookFilterAll();
+    private void LogbookFilterToday_Click(object sender, RoutedEventArgs e) => ViewModel.SetLogbookFilterToday();
+    private void LogbookFilterYesterday_Click(object sender, RoutedEventArgs e) => ViewModel.SetLogbookFilterYesterday();
+
     // Checked and Unchecked, so a screen reader's toggle works like a click. When the chip only
     // follows the view model (another tag picked, the bar rebuilt), the two already agree.
     private void TagChip_Toggled(object sender, RoutedEventArgs e)
@@ -302,11 +313,16 @@ public sealed partial class MainPage : Page
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ComposerTitle?.Focus(FocusState.Programmatic));
     }
 
+    private bool _composerAnimated;
+
     private void LoadComposer()
     {
         _warmUpTimer.Stop();
-        if (Composer is null && FindName(nameof(Composer)) is UIElement composer)
+        if (!_composerAnimated && Composer is UIElement composer)
+        {
+            _composerAnimated = true;
             AnimateShowing(composer);
+        }
         SyncWhenChips();
     }
 
@@ -361,6 +377,15 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void ComposerBackdrop_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, ComposerModal))
+        {
+            CloseComposer(discard: false);
+            e.Handled = true;
+        }
+    }
+
     // Escape bubbles up here only if nothing inside (an open calendar, say) used it first.
     private void Composer_KeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -375,7 +400,8 @@ public sealed partial class MainPage : Page
     {
         if (e.Key == VirtualKey.Enter)
         {
-            CreateTask(keepOpen: true);
+            var keepOpen = IsDown(VirtualKey.Shift);
+            CreateTask(keepOpen: keepOpen);
             e.Handled = true;
         }
     }
@@ -384,30 +410,64 @@ public sealed partial class MainPage : Page
 
     private void Discard_Click(object sender, RoutedEventArgs e) => CloseComposer(discard: true);
 
-    private void WhenChip_Checked(object sender, RoutedEventArgs e)
+    private void ComposerWhen_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse<WhenChoice>(tag, out var when))
+        if (sender is not FrameworkElement { Tag: string tag } || !Enum.TryParse<WhenChoice>(tag, out var when))
             return;
-        var draft = ViewModel.Composer.Draft;
-        draft.When = when;
-        // Picking "Escolher dia" opens the calendar straight away.
-        if (when == WhenChoice.Date && draft.Date is null)
+        ViewModel.Composer.SetWhen(when);
+        if (when == WhenChoice.Date && ViewModel.Composer.Draft.Date is null)
+        {
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
                 if (DatePicker is not null)
                     DatePicker.IsCalendarOpen = true;
             });
+        }
     }
 
-    // The chips follow the draft when it changes in code (opening, clearing).
-    private void SyncWhenChips()
+    private void ToggleComposerSubtasks_Click(object sender, RoutedEventArgs e)
     {
-        if (WhenChips is null)
-            return;
-        var when = ViewModel.Composer.Draft.When.ToString();
-        foreach (var chip in WhenChips.Children.OfType<RadioButton>())
-            chip.IsChecked = chip.Tag as string == when;
+        var draft = ViewModel.Composer.Draft;
+        if (!draft.HasSubtasksSection)
+        {
+            draft.HasSubtasksSection = true;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => NewComposerSubtask?.Focus(FocusState.Programmatic));
+        }
+        else if (draft.Subtasks.Count == 0)
+        {
+            draft.HasSubtasksSection = false;
+        }
+        else
+        {
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => NewComposerSubtask?.Focus(FocusState.Programmatic));
+        }
     }
+
+    private void NewComposerSubtask_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter)
+            return;
+
+        var draft = ViewModel.Composer.Draft;
+        if (!string.IsNullOrWhiteSpace(draft.PendingSubtask))
+        {
+            draft.AddPendingSubtask();
+            e.Handled = true;
+        }
+        else
+        {
+            CreateTask(keepOpen: false);
+            e.Handled = true;
+        }
+    }
+
+    private void RemoveComposerSubtask_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is DraftSubtaskItem subtask)
+            ViewModel.Composer.Draft.Subtasks.Remove(subtask);
+    }
+
+    private void SyncWhenChips() { }
 
     private void ClearDeadline_Click(object sender, RoutedEventArgs e) => ViewModel.Composer.Draft.Deadline = null;
 

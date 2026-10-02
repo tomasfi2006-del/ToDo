@@ -58,6 +58,9 @@ public partial class TodoItem : ObservableObject
     public partial bool IsDone { get; set; }
 
     [ObservableProperty]
+    public partial bool IsFavorite { get; set; }
+
+    [ObservableProperty]
     public partial DateTimeOffset? CompletedAt { get; set; }
 
     [ObservableProperty]

@@ -60,6 +60,8 @@ public sealed class TodoData
     /// <summary>Its place in the lists. Missing before round 4: the order of the file is used.</summary>
     public double? Order { get; set; }
 
+    public bool IsFavorite { get; set; }
+
     /// <summary>Before round 4: one checklist without a title. Read, never written.</summary>
     public List<ChecklistItemData>? Checklist { get; set; }
 

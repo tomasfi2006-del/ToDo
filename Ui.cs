@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Teta.Models;
+using Teta.Tasks;
 using Teta.ViewModels;
 using Windows.UI.Text;
 
@@ -11,6 +12,8 @@ namespace Teta;
 public static class Ui
 {
     public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+
+    public static Visibility Visible(int count) => Visible(count > 0);
 
     public static Visibility Collapsed(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
@@ -33,7 +36,7 @@ public static class Ui
     public static bool AnyOf(bool a, bool b, bool c, bool d) => a || b || c || d;
 
     /// <summary>A row's padding: a subtask under its parent sits further in.</summary>
-    public static Thickness RowPadding(bool nested) => new(nested ? 40 : 10, 9, 10, 9);
+    public static Thickness RowPadding(bool nested) => new(nested ? 30 : 0, 9, 0, 9);
 
     /// <summary>"↳ Mudança", for a subtask away from its parent.</summary>
     public static string ParentLabel(string name) => "↳ " + name;
@@ -102,6 +105,43 @@ public static class Ui
     public static string CheckName(string title, bool done) => done ? $"Reabrir {title}" : $"Concluir {title}";
 
     public static string CheckTip(bool done) => done ? "Reabrir" : "Concluir";
+
+    private static readonly SolidColorBrush FavoriteGold = new(Windows.UI.Color.FromArgb(255, 0xF5, 0x9E, 0x0B));
+
+    public static Brush FavoriteBrush(bool isFavorite) =>
+        isFavorite ? FavoriteGold : (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"];
+
+    public static string FavoriteGlyph(bool isFavorite) => isFavorite ? "\uE735" : "\uE734";
+
+    public static string FavoriteTip(bool isFavorite) => isFavorite ? "Tirar dos favoritos" : "Adicionar aos favoritos";
+
+    public static string FavoriteName(string title, bool isFavorite) =>
+        isFavorite ? $"Tirar {title} dos favoritos" : $"Adicionar {title} aos favoritos";
+
+    public static Brush LogbookPillBg(int currentMode, int pillMode) =>
+        currentMode == pillMode
+            ? (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"]
+            : (Brush)Application.Current.Resources["SubtleFillColorTransparentBrush"];
+
+    public static Brush LogbookPillFg(int currentMode, int pillMode) =>
+        currentMode == pillMode
+            ? (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"]
+            : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+
+    public static Brush ComposerWhenBrush(WhenChoice when) => when switch
+    {
+        WhenChoice.Inbox => (Brush)Application.Current.Resources["TetaInboxBrush"],
+        WhenChoice.Today => (Brush)Application.Current.Resources["TetaTodayBrush"],
+        WhenChoice.Evening => (Brush)Application.Current.Resources["TetaEveningBrush"],
+        WhenChoice.Tomorrow => (Brush)Application.Current.Resources["TetaUpcomingBrush"],
+        WhenChoice.Anytime => (Brush)Application.Current.Resources["TetaAnytimeBrush"],
+        WhenChoice.Someday => (Brush)Application.Current.Resources["TetaSomedayBrush"],
+        _ => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+    };
+
+    public static Brush PillHighlightBg(bool active) => active
+        ? (Brush)Application.Current.Resources["SubtleFillColorTertiaryBrush"]
+        : (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
 
     /// <summary>What a screen reader says for a task row.</summary>
     public static string Describe(TodoItem item)

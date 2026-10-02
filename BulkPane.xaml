@@ -44,15 +44,26 @@
                     Text="O que mudares aqui muda em todas as tarefas escolhidas. Ctrl+clique junta ou tira uma tarefa da seleção."
                     TextWrapping="Wrap" />
 
-                <Button
-                    AutomationProperties.Name="{x:Bind ViewModel.BulkDoneLabel, Mode=OneWay}"
-                    Click="Done_Click"
-                    Style="{StaticResource AccentButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="12" Glyph="&#xE73E;" />
-                        <TextBlock Text="{x:Bind ViewModel.BulkDoneLabel, Mode=OneWay}" />
-                    </StackPanel>
-                </Button>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button
+                        AutomationProperties.Name="{x:Bind ViewModel.BulkDoneLabel, Mode=OneWay}"
+                        Click="Done_Click"
+                        Style="{StaticResource AccentButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="12" Glyph="&#xE73E;" />
+                            <TextBlock Text="{x:Bind ViewModel.BulkDoneLabel, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        AutomationProperties.Name="{x:Bind ViewModel.BulkFavoriteLabel, Mode=OneWay}"
+                        Click="Favorite_Click"
+                        Style="{StaticResource GhostButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TetaFavoritesBrush}" Glyph="&#xE735;" />
+                            <TextBlock Text="{x:Bind ViewModel.BulkFavoriteLabel, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
 
                 <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="QUANDO" />

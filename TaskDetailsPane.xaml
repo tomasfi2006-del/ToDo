@@ -33,14 +33,27 @@
                 FontSize="12"
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 Text="{x:Bind ViewModel.Editor.CreatedText, Mode=OneWay}" />
-            <Button
-                HorizontalAlignment="Right"
-                AutomationProperties.Name="Fechar"
-                Click="Close_Click"
-                Style="{StaticResource GhostButton}"
-                ToolTipService.ToolTip="Fechar (Esc)">
-                <FontIcon FontSize="12" Glyph="&#xE711;" />
-            </Button>
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
+                <Button
+                    AutomationProperties.Name="{x:Bind local:Ui.FavoriteName(ViewModel.Editor.Item.DisplayTitle, ViewModel.Editor.IsFavorite), Mode=OneWay}"
+                    Click="Favorite_Click"
+                    IsEnabled="{x:Bind local:Ui.Not(ViewModel.Editor.IsTrashed), Mode=OneWay}"
+                    Style="{StaticResource GhostButton}"
+                    Padding="6,4"
+                    ToolTipService.ToolTip="{x:Bind local:Ui.FavoriteTip(ViewModel.Editor.IsFavorite), Mode=OneWay}">
+                    <FontIcon
+                        FontSize="13"
+                        Foreground="{x:Bind local:Ui.FavoriteBrush(ViewModel.Editor.IsFavorite), Mode=OneWay}"
+                        Glyph="{x:Bind local:Ui.FavoriteGlyph(ViewModel.Editor.IsFavorite), Mode=OneWay}" />
+                </Button>
+                <Button
+                    AutomationProperties.Name="Fechar"
+                    Click="Close_Click"
+                    Style="{StaticResource GhostButton}"
+                    ToolTipService.ToolTip="Fechar (Esc)">
+                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- Scrolls on its own, so a long checklist never pushes anything out of reach. -->
@@ -259,7 +272,11 @@
                     <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.EditorSubtasks}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="m:TodoItem">
-                                <Grid ColumnSpacing="4">
+                                <Grid
+                                    Padding="0,3"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    ColumnSpacing="4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
@@ -287,7 +304,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Grid ColumnSpacing="10">
+                    <Grid Margin="0,6,0,0" ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />

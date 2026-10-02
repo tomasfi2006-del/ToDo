@@ -19,6 +19,11 @@ public sealed partial class ComposerViewModel : ObservableObject
         _findProject = findProject;
         Error = "";
         Draft.PropertyChanged += OnDraftChanged;
+        Draft.Subtasks.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(SubtasksLabel));
+            OnPropertyChanged(nameof(HasSubtasks));
+        };
         Revalidate();
     }
 
@@ -44,6 +49,48 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     /// <summary>The list picked for the task, for the "Lista" button.</summary>
     public string ProjectLabel => _findProject(Draft.ProjectId)?.Name ?? "Sem lista";
+
+    public string WhenLabel => Draft.When switch
+    {
+        WhenChoice.Inbox => "Entrada",
+        WhenChoice.Today => "Hoje",
+        WhenChoice.Evening => "Esta noite",
+        WhenChoice.Tomorrow => "Amanhã",
+        WhenChoice.Date => Draft.Date is { } d ? $"{d.Day:00}/{d.Month:00}" : "Escolher dia",
+        WhenChoice.Anytime => "A qualquer altura",
+        WhenChoice.Someday => "Algum dia",
+        _ => "Quando",
+    };
+
+    public string WhenGlyph => Draft.When switch
+    {
+        WhenChoice.Inbox => "\uE715",
+        WhenChoice.Today => "\uE735",
+        WhenChoice.Evening => "\uE708",
+        WhenChoice.Tomorrow => "\uE787",
+        WhenChoice.Date => "\uE8BF",
+        WhenChoice.Anytime => "\uE81E",
+        WhenChoice.Someday => "\uE7B8",
+        _ => "\uE787",
+    };
+
+    public string DeadlineLabel => Draft.Deadline is { } d ? $"Prazo: {d.Day:00}/{d.Month:00}" : "Prazo";
+
+    public string TagsLabel => Draft.TagList.Count > 0 ? $"Etiquetas ({Draft.TagList.Count})" : "Etiquetas";
+
+    public bool HasTags => Draft.TagList.Count > 0;
+
+    public string SubtasksLabel => Draft.Subtasks.Count > 0 ? $"Subtarefas ({Draft.Subtasks.Count})" : "+ Subtarefa";
+
+    public bool HasSubtasks => Draft.HasSubtasksSection || Draft.Subtasks.Count > 0;
+
+    public void SetWhen(WhenChoice choice)
+    {
+        Draft.When = choice;
+        OnPropertyChanged(nameof(WhenLabel));
+        OnPropertyChanged(nameof(WhenGlyph));
+        Revalidate();
+    }
 
     // CalendarDatePicker works in DateTimeOffset; the draft in plain days.
     public DateTimeOffset? DateValue
@@ -86,17 +133,29 @@ public sealed partial class ComposerViewModel : ObservableObject
         {
             case nameof(TaskDraft.When):
                 OnPropertyChanged(nameof(IsDateChoice));
+                OnPropertyChanged(nameof(WhenLabel));
+                OnPropertyChanged(nameof(WhenGlyph));
                 break;
             case nameof(TaskDraft.Date):
                 OnPropertyChanged(nameof(DateValue));
+                OnPropertyChanged(nameof(WhenLabel));
                 break;
             case nameof(TaskDraft.Deadline):
                 OnPropertyChanged(nameof(DeadlineValue));
                 OnPropertyChanged(nameof(HasDeadline));
+                OnPropertyChanged(nameof(DeadlineLabel));
                 break;
             case nameof(TaskDraft.ProjectId):
                 OnPropertyChanged(nameof(ProjectLabel));
                 return;
+            case nameof(TaskDraft.Tags) or nameof(TaskDraft.PendingTag):
+                OnPropertyChanged(nameof(TagsLabel));
+                OnPropertyChanged(nameof(HasTags));
+                break;
+            case nameof(TaskDraft.HasSubtasksSection):
+                OnPropertyChanged(nameof(SubtasksLabel));
+                OnPropertyChanged(nameof(HasSubtasks));
+                break;
             case nameof(TaskDraft.Title) or nameof(TaskDraft.Notes):
                 break;
             default:

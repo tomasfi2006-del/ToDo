@@ -74,4 +74,14 @@ public static class BulkOps
         var everyone = all.ToList();
         return selected.ToList().SelectMany(i => Subtasks.Trash(everyone, i, now)).ToList();
     }
+
+    /// <summary>All selected tasks are favorited.</summary>
+    public static bool AllFavorite(IReadOnlyCollection<TodoItem> selected) => selected.Count > 0 && selected.All(i => i.IsFavorite);
+
+    /// <summary>Favorites or unfavorites every selected task.</summary>
+    public static void SetFavorite(IReadOnlyCollection<TodoItem> selected, bool favorite)
+    {
+        foreach (var item in selected.ToList())
+            item.IsFavorite = favorite;
+    }
 }
