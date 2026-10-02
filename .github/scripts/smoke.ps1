@@ -78,10 +78,11 @@ function Start-App {
     return $p
 }
 
-function Find-All([System.Diagnostics.Process] $p, $type) {
+# What's on screen; with -Offscreen, also what is scrolled out of view.
+function Find-All([System.Diagnostics.Process] $p, $type, [switch] $Offscreen) {
     $root = $UIA::FromHandle($p.MainWindowHandle)
     $condition = [System.Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $type)
-    @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition) | Where-Object { -not $_.Current.IsOffscreen })
+    @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition) | Where-Object { $Offscreen -or -not $_.Current.IsOffscreen })
 }
 
 function Find-Named([System.Diagnostics.Process] $p, $type, [string] $name) {
@@ -151,6 +152,8 @@ function Select-Item($element) {
 
 function Invoke-Button([System.Diagnostics.Process] $p, [string] $name) {
     $button = Find-Named $p $Types::Button $name
+    # A tall composer can push its buttons below the window; they still work through UI Automation.
+    if (-not $button) { $button = Find-All $p $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1 }
     if (-not $button) {
         Write-Host "::error::No button '$name'."
         Show-State $p "looking for '$name'"
@@ -226,7 +229,7 @@ function New-Task([System.Diagnostics.Process] $p, [string] $title, [string] $ta
     $box = Find-Named $p $Types::Edit 'Título da tarefa'
     if (-not $box) { Fail $p 'The composer did not open.' }
     Set-Value $box $title
-    if ($tags) { Set-Value (Find-Named $p $Types::Edit 'Etiquetas') $tags }
+    if ($tags) { Set-Value (Find-All $p $Types::Edit -Offscreen | Where-Object { $_.Current.Name -eq 'Etiquetas' } | Select-Object -First 1) $tags }
     Invoke-Button $p 'Criar tarefa'
     if (-not (Find-Row $p $title)) { Fail $p "The task '$title' is not in the list." }
 }

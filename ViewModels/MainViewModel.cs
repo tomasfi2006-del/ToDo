@@ -192,8 +192,10 @@ public sealed partial class MainViewModel : ObservableObject
         Editor.Close();
         _activeTag = null;
         ClearSearch();
-        CurrentProject = view == ViewKind.Project ? project : null;
+        // The view first: the menu follows each change, and the old view with the new list
+        // would briefly select the old item.
         View = view;
+        CurrentProject = view == ViewKind.Project ? project : null;
         Refresh(reset: true);
     }
 
