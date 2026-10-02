@@ -538,7 +538,7 @@ Save-Screenshot '15b-checklists-composer'
 # and its toolbar wraps instead of running past the edge of the card.
 if (-not (Find-Named $app $Types::Button 'Criar tarefa')) { Fail $app 'With two checklists, "Criar tarefa" went out of view.' }
 $edge = (Find-Named $app $Types::Edit 'Título da tarefa').Current.BoundingRectangle.Right
-foreach ($name in 'Quando', 'Lista', 'Prazo', 'Etiquetas', 'Subtarefas', 'Adicionar checklist') {
+foreach ($name in 'Quando', 'Lista', 'Prazo', 'Repetir', 'Etiquetas', 'Subtarefas', 'Adicionar checklist') {
     $pill = Find-All $app $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
     if (-not $pill) { Fail $app "No '$name' in the composer's toolbar." }
     if ($pill.Current.BoundingRectangle.Right -gt $edge + 1) { Fail $app "'$name' runs past the composer's edge ($($pill.Current.BoundingRectangle.Right) > $edge)." }
@@ -655,6 +655,29 @@ if ($read) {
     Assert-Running $app 'while dropping on the menu'
 }
 
+# 10g. A task that repeats every day: completing it puts the next one in "Próximos", for tomorrow;
+# reopening it takes that one back.
+Select-Item (Find-Nav $app 'Hoje')
+Invoke-Button $app 'Nova tarefa'
+Set-Value (Find-Named $app $Types::Edit 'Título da tarefa') 'Regar plantas'
+Open-DropDown $app 'Repetir'
+Invoke-MenuItem $app 'Todos os dias'
+if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq 'Todos os dias' })) { Fail $app 'The composer does not say the task repeats.' }
+Invoke-Button $app 'Criar tarefa'
+$row = Find-Row $app 'Regar plantas'
+if (-not $row) { Fail $app 'The repeating task is not in Today.' }
+if ($row.Current.Name -notlike '*repete-se todos os dias*') { Fail $app "The row doesn't say it repeats: '$($row.Current.Name)'." }
+Invoke-Button $app 'Concluir Regar plantas'
+Save-Screenshot '15n-repeated'
+Select-Item (Find-Nav $app 'Próximos')
+Show-State $app 'Próximos after completing a daily task'
+if (-not (Find-Row $app 'Regar plantas')) { Fail $app 'Completing a daily task did not put the next one in "Próximos".' }
+Select-Item (Find-Nav $app 'Hoje')
+Invoke-Button $app 'Reabrir Regar plantas'
+Select-Item (Find-Nav $app 'Próximos')
+if (Find-Row $app 'Regar plantas') { Fail $app 'Reopening the task did not take the next one back.' }
+Assert-Running $app 'while repeating a task'
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -720,6 +743,11 @@ if (-not $beach -or $beach.Tags -ne '#grupo' -or -not $beach.IsDone) {
 }
 if (($items | Where-Object Title -eq 'Lavar loica').Tags -ne '#lar') {
     Write-Host '::error::Renaming #casa to #lar did not reach the tasks.'
+    exit 1
+}
+$water = @($items | Where-Object Title -eq 'Regar plantas')
+if ($water.Count -ne 1 -or $water[0].IsDone -or $water[0].Repeat -ne 'Daily') {
+    Write-Host "::error::Expected one open 'Regar plantas' repeating daily after reopening it, found $($water.Count)."
     exit 1
 }
 $tagColours = @(($json | ConvertFrom-Json).Tags)

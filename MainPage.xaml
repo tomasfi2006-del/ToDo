@@ -224,28 +224,40 @@
                         Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}" />
                 </StackPanel>
 
+                <!-- Repeats, and the deadline: on the right of the row. -->
                 <StackPanel
-                    x:Name="DeadlinePanel"
                     Grid.Column="2"
-                    x:Load="{x:Bind HasDeadline, Mode=OneWay}"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
-                    Spacing="4">
+                    Spacing="8">
                     <FontIcon
                         FontSize="12"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        Glyph="&#xE7C1;" />
-                    <TextBlock
-                        FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind DeadlineText, Mode=OneWay}"
-                        Visibility="{x:Bind local:Ui.Collapsed(IsDeadlineDue), Mode=OneWay}" />
-                    <TextBlock
-                        FontSize="12"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        Text="{x:Bind DeadlineText, Mode=OneWay}"
-                        Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
+                        Glyph="&#xE8EE;"
+                        ToolTipService.ToolTip="{x:Bind RepeatText, Mode=OneWay}"
+                        Visibility="{x:Bind local:Ui.Visible(IsRepeating), Mode=OneWay}" />
+                    <StackPanel
+                        x:Name="DeadlinePanel"
+                        x:Load="{x:Bind HasDeadline, Mode=OneWay}"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <FontIcon
+                            FontSize="12"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Glyph="&#xE7C1;" />
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind DeadlineText, Mode=OneWay}"
+                            Visibility="{x:Bind local:Ui.Collapsed(IsDeadlineDue), Mode=OneWay}" />
+                        <TextBlock
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Text="{x:Bind DeadlineText, Mode=OneWay}"
+                            Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <Button
@@ -370,28 +382,40 @@
                         Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}" />
                 </StackPanel>
 
+                <!-- Repeats, and the deadline: on the right of the row. -->
                 <StackPanel
-                    x:Name="DeadlinePanel"
                     Grid.Column="2"
-                    x:Load="{x:Bind HasDeadline, Mode=OneWay}"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
-                    Spacing="4">
+                    Spacing="8">
                     <FontIcon
                         FontSize="12"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        Glyph="&#xE7C1;" />
-                    <TextBlock
-                        FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind DeadlineText, Mode=OneWay}"
-                        Visibility="{x:Bind local:Ui.Collapsed(IsDeadlineDue), Mode=OneWay}" />
-                    <TextBlock
-                        FontSize="12"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        Text="{x:Bind DeadlineText, Mode=OneWay}"
-                        Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
+                        Glyph="&#xE8EE;"
+                        ToolTipService.ToolTip="{x:Bind RepeatText, Mode=OneWay}"
+                        Visibility="{x:Bind local:Ui.Visible(IsRepeating), Mode=OneWay}" />
+                    <StackPanel
+                        x:Name="DeadlinePanel"
+                        x:Load="{x:Bind HasDeadline, Mode=OneWay}"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <FontIcon
+                            FontSize="12"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Glyph="&#xE7C1;" />
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind DeadlineText, Mode=OneWay}"
+                            Visibility="{x:Bind local:Ui.Collapsed(IsDeadlineDue), Mode=OneWay}" />
+                        <TextBlock
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Text="{x:Bind DeadlineText, Mode=OneWay}"
+                            Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <Button
@@ -1225,6 +1249,17 @@
                                         Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasDeadline), Mode=OneWay}" />
                                 </StackPanel>
                             </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Repetir -->
+                    <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Repetir">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8EE;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.RepeatLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Opening="ComposerRepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
                         </DropDownButton.Flyout>
                     </DropDownButton>
 

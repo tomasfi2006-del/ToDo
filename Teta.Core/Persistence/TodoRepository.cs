@@ -249,6 +249,8 @@ public sealed class TodoRepository
         if (project is not null && when == WhenKind.Inbox)
             when = WhenKind.Anytime;
 
+        var repeat = Enum.TryParse<RepeatKind>(d.Repeat, ignoreCase: true, out var r) && Enum.IsDefined(r) ? r : RepeatKind.None;
+
         var item = new TodoItem
         {
             Id = id,
@@ -264,6 +266,8 @@ public sealed class TodoRepository
             IsDone = d.IsDone,
             CompletedAt = d.CompletedAt,
             IsFavorite = d.IsFavorite,
+            Repeat = repeat,
+            RepeatedFrom = d.RepeatedFrom,
             IsTrashed = d.IsTrashed,
             TrashedAt = d.IsTrashed ? d.TrashedAt : null,
             ProjectId = project,
@@ -303,6 +307,8 @@ public sealed class TodoRepository
         Tags = i.Tags,
         IsDone = i.IsDone,
         IsFavorite = i.IsFavorite,
+        Repeat = i.IsRepeating ? i.Repeat.ToString() : null,
+        RepeatedFrom = i.RepeatedFrom,
         CompletedAt = i.CompletedAt,
         IsTrashed = i.IsTrashed,
         TrashedAt = i.TrashedAt,

@@ -64,6 +64,7 @@ public sealed partial class MainViewModel : ObservableObject
                 ShowEditorSubtasks();
         };
         Store.ItemsRemoved += (_, _) => Refresh(reset: false);
+        Store.Repeated += (_, next) => ShowRepeatedNotice(next);
         Store.SaveStateChanged += (_, _) => DescribeStatus();
         Store.Projects.CollectionChanged += OnProjectsChanged;
         // Chips are drawn with the tags' colours and names: draw the rows again.
@@ -633,6 +634,13 @@ public sealed partial class MainViewModel : ObservableObject
             var target = TaskViews.ViewOf(item, today);
             ShowNotice($"Tarefa guardada em «{TaskViews.Title(target)}».", NoticeAction.Show, target);
         }
+    }
+
+    private void ShowRepeatedNotice(TodoItem next)
+    {
+        var today = PtDates.Today();
+        if (next.ScheduledDate is { } day)
+            ShowNotice($"Repete-se: a próxima fica para {(day == today.AddDays(1) ? "amanhã" : PtDates.Long(day, today))}.", NoticeAction.Show, ViewKind.Upcoming);
     }
 
     private void ShowNotice(string text, NoticeAction action, ViewKind view, Project? project = null)

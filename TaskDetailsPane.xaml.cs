@@ -117,6 +117,12 @@ public sealed partial class TaskDetailsPane : UserControl
     private void ListMenu_Opening(object sender, object e) =>
         ListMenu.Fill((MenuFlyout)sender, ViewModel.Store.Projects, Item?.ProjectId, ViewModel.Editor.ChooseProject, CreateList);
 
+    private void RepeatMenu_Opening(object sender, object e)
+    {
+        if (Item is { } item)
+            RepeatMenu.Fill((MenuFlyout)sender, item.Repeat, repeat => item.Repeat = repeat);
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => ViewModel.CloseEditor();
 
     private void Check_Click(object sender, RoutedEventArgs e)

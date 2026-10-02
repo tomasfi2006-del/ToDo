@@ -26,7 +26,7 @@ public sealed class TodoStore
     [
         nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.When), nameof(TodoItem.IsEvening),
         nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline), nameof(TodoItem.Tags), nameof(TodoItem.IsDone),
-        nameof(TodoItem.IsFavorite),
+        nameof(TodoItem.IsFavorite), nameof(TodoItem.Repeat),
         nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ProjectId),
         nameof(TodoItem.ParentId), nameof(TodoItem.Order), nameof(TodoItem.ChecklistSummary),
     ];
@@ -83,6 +83,9 @@ public sealed class TodoStore
 
     /// <summary>Tasks were deleted for good.</summary>
     public event EventHandler? ItemsRemoved;
+
+    /// <summary>A repeating task was completed, and this is the next one, just added.</summary>
+    public event EventHandler<TodoItem>? Repeated;
 
     /// <summary><see cref="SaveFailed"/> changed.</summary>
     public event EventHandler? SaveStateChanged;
@@ -236,8 +239,37 @@ public sealed class TodoStore
             Subtasks.CompleteIfFinished(_items, Subtasks.ParentOf(_items, item), DateTimeOffset.Now);
         else if (e.PropertyName == nameof(TodoItem.ChecklistSummary))
             Subtasks.CompleteIfFinished(_items, item, DateTimeOffset.Now);
+        // Once whatever completed or reopened it is finished (it may be going through the list).
+        if (e.PropertyName == nameof(TodoItem.IsDone))
+            _dispatcher.TryEnqueue(() => FollowRepeat(item));
         ScheduleSave();
         ItemChanged?.Invoke(this, new ItemChangedEventArgs(item, e.PropertyName));
+    }
+
+    // A repeating task makes the next one when completed, handing it the rule, and takes it back
+    // when reopened if nothing in it has been done yet (see TaskRepeat).
+    private void FollowRepeat(TodoItem item)
+    {
+        if (!_items.Contains(item) || item.IsTrashed)
+            return;
+        if (item.IsDone)
+        {
+            var made = TaskRepeat.Next(_items, item, PtDates.Today(), DateTimeOffset.Now);
+            if (made.Count == 0)
+                return;
+            item.Repeat = RepeatKind.None;
+            foreach (var next in made)
+                Add(next);
+            Repeated?.Invoke(this, made[0]);
+        }
+        else
+        {
+            var back = TaskRepeat.TakeBack(_items, item);
+            if (back.Count == 0)
+                return;
+            item.Repeat = back[0].Repeat;
+            Remove(back);
+        }
     }
 
     // A renamed list renames the label on each of its tasks.

@@ -134,6 +134,9 @@ public static class Ui
         ? (Brush)Application.Current.Resources["SubtleFillColorTertiaryBrush"]
         : (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
 
+    /// <summary>The "Repetir" button of the details pane: how often, or "Não repetir".</summary>
+    public static string RepeatLabel(RepeatKind repeat) => TaskRepeat.Describe(repeat);
+
     /// <summary>What a screen reader says for a task row.</summary>
     public static string Describe(TodoItem item)
     {
@@ -146,6 +149,8 @@ public static class Ui
             parts.Add($"lista {item.ProjectName}");
         if (item.HasDeadline)
             parts.Add($"prazo {item.DeadlineText.ToLowerInvariant()}");
+        if (item.IsRepeating)
+            parts.Add($"repete-se {item.RepeatText.ToLowerInvariant()}");
         if (item.HasChecklist)
             parts.Add($"checklist {item.ChecklistSummary}");
         if (item.HasNotes)
@@ -176,6 +181,25 @@ public sealed partial class RowTemplateSelector : DataTemplateSelector
 }
 
 /// <summary>The "Lista" menu of the composer and the details pane, filled each time it opens.</summary>
+/// <summary>Fills a "Repetir" menu: "Não repetir" and how often, with a tick on the current one.</summary>
+public static class RepeatMenu
+{
+    public static void Fill(MenuFlyout menu, RepeatKind current, Action<RepeatKind> choose)
+    {
+        menu.Items.Clear();
+        foreach (var kind in TaskRepeat.Choices)
+        {
+            if (kind == RepeatKind.Daily)
+                menu.Items.Add(new MenuFlyoutSeparator());
+            var item = new MenuFlyoutItem { Text = TaskRepeat.Describe(kind) };
+            if (kind == current)
+                item.Icon = new FontIcon { Glyph = "\uE73E" };
+            item.Click += (_, _) => choose(kind);
+            menu.Items.Add(item);
+        }
+    }
+}
+
 public static class ListMenu
 {
     /// <param name="current">The list picked now, if any.</param>

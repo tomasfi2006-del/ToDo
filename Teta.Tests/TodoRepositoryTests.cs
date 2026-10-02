@@ -335,5 +335,30 @@ public sealed class TodoRepositoryTests : IDisposable
         Assert.True(loaded.Items.First(i => i.Title == "Favorito").IsFavorite);
         Assert.False(loaded.Items.First(i => i.Title == "Normal").IsFavorite);
     }
-}
 
+    [Fact]
+    public void The_repeat_survives_save_and_load_and_is_left_out_when_there_is_none()
+    {
+        var repo = Repository();
+        var weekly = new TodoItem { Title = "Lixo", Repeat = RepeatKind.Weekly };
+        var made = new TodoItem { Title = "Lixo", Repeat = RepeatKind.Weekly, RepeatedFrom = weekly.Id };
+        var once = new TodoItem { Title = "Uma vez" };
+
+        repo.Save(repo.Snapshot([weekly, made, once], []));
+        var text = File.ReadAllText(DataFile);
+        var loaded = Repository().Load().Items;
+
+        Assert.Equal(RepeatKind.Weekly, loaded.First(i => i.Id == weekly.Id).Repeat);
+        Assert.Equal(weekly.Id, loaded.First(i => i.Id == made.Id).RepeatedFrom);
+        Assert.Equal(RepeatKind.None, loaded.First(i => i.Id == once.Id).Repeat);
+        Assert.Equal(2, text.Split("\"Repeat\"").Length - 1);
+    }
+
+    [Fact]
+    public void An_unknown_repeat_reads_as_none()
+    {
+        File.WriteAllText(DataFile, """{"SchemaVersion":1,"Items":[{"Id":"6f1c2f43-8a8e-4d1e-9a52-0b1f0e1d2c3b","Title":"x","Repeat":"Fortnightly"}]}""");
+
+        Assert.Equal(RepeatKind.None, Assert.Single(Repository().Load().Items).Repeat);
+    }
+}

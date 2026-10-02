@@ -62,6 +62,12 @@ public sealed class TodoData
 
     public bool IsFavorite { get; set; }
 
+    /// <summary>"Daily", "Weekly", "Monthly" or "Yearly"; missing when it doesn't repeat.</summary>
+    public string? Repeat { get; set; }
+
+    /// <summary>The completed task whose repeat made this one.</summary>
+    public Guid? RepeatedFrom { get; set; }
+
     /// <summary>Before round 4: one checklist without a title. Read, never written.</summary>
     public List<ChecklistItemData>? Checklist { get; set; }
 

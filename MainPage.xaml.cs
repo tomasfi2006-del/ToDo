@@ -499,6 +499,9 @@ public sealed partial class MainPage : Page
             ViewModel.Composer.Draft.Tags = TagText.Remove(ViewModel.Composer.Draft.Tags, tag.Name);
     }
 
+    private void ComposerRepeatMenu_Opening(object sender, object e) =>
+        RepeatMenu.Fill((MenuFlyout)sender, ViewModel.Composer.Draft.Repeat, repeat => ViewModel.Composer.Draft.Repeat = repeat);
+
     private void ComposerListMenu_Opening(object sender, object e) =>
         ListMenu.Fill(
             (MenuFlyout)sender,

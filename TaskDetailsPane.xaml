@@ -220,6 +220,20 @@
                     </StackPanel>
                 </StackPanel>
 
+                <!-- Completing a repeating task makes the next one; a subtask comes along with its parent. -->
+                <StackPanel Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
+                    <TextBlock Style="{StaticResource Caption}" Text="REPETIR" />
+                    <DropDownButton AutomationProperties.Name="Repetir">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="13" Glyph="&#xE8EE;" />
+                            <TextBlock Text="{x:Bind local:Ui.RepeatLabel(ViewModel.Editor.Item.Repeat), Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Opening="RepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
+
                 <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
                     <ItemsControl

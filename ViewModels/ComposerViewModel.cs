@@ -76,6 +76,9 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     public string DeadlineLabel => Draft.Deadline is { } d ? $"Prazo: {d.Day:00}/{d.Month:00}" : "Prazo";
 
+    /// <summary>The "Repetir" pill: how often, once picked.</summary>
+    public string RepeatLabel => Draft.Repeat == RepeatKind.None ? "Repetir" : TaskRepeat.Describe(Draft.Repeat);
+
     public string TagsLabel => Draft.TagList.Count > 0 ? $"Etiquetas ({Draft.TagList.Count})" : "Etiquetas";
 
     public bool HasTags => Draft.TagList.Count > 0;
@@ -147,6 +150,9 @@ public sealed partial class ComposerViewModel : ObservableObject
                 break;
             case nameof(TaskDraft.ProjectId):
                 OnPropertyChanged(nameof(ProjectLabel));
+                return;
+            case nameof(TaskDraft.Repeat):
+                OnPropertyChanged(nameof(RepeatLabel));
                 return;
             case nameof(TaskDraft.Tags) or nameof(TaskDraft.PendingTag):
                 OnPropertyChanged(nameof(TagsLabel));

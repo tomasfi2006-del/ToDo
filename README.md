@@ -34,6 +34,9 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Arrastar**: arrasta uma tarefa (ou várias escolhidas) para mudar a ordem dentro da secção. Largada no meio de outra tarefa, passa a ser subtarefa dela. Largada num item do menu, vai para lá: Entrada, Hoje, A qualquer altura, Algum dia, uma das tuas listas, ou o Lixo (com "Desfazer"). A ordem fica guardada.
 - **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
+**Ronda 5, repetir e lembretes:**
+- **Repetir**: no criador e no painel, "Repetir" faz uma tarefa voltar todos os dias, semanas, meses ou anos. Ao concluí-la, a próxima aparece logo, para o passo seguinte ao dia em que esta era (ou a seguir a hoje, se não tinha dia), com as subtarefas e as checklists por marcar; o prazo anda o mesmo. As repetições que ficaram para trás são saltadas. Reabrir a concluída tira a próxima, se ainda não fizeste nada nela. A linha mostra o ícone de repetir.
+
 ## Requisitos
 
 - Windows 10 1809 (build 17763) ou mais recente.
@@ -121,6 +124,7 @@ A cada push, `.github/workflows/ci.yml`:
    - cria uma subtarefa, vê-a indentada e conclui-a com a principal;
    - escolhe duas tarefas, junta-lhes uma etiqueta e conclui-as de uma vez;
    - arrasta com o rato uma tarefa para cima de outra e para "Algum dia" (aviso, não falha, se o runner não aceitar arrastos sintéticos);
+   - cria uma tarefa que se repete todos os dias, conclui-a e vê a próxima em "Próximos"; reabre-a e confirma que essa sai;
    - reinicia e confirma o que ficou guardado, listas incluídas.
    - abre uma segunda cópia e confirma que ela fecha e deixa a primeira aberta.
 

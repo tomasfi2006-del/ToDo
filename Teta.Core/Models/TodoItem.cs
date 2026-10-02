@@ -8,6 +8,9 @@ namespace Teta.Models;
 /// <summary>Where a task lives. An Upcoming task also has a <see cref="TodoItem.ScheduledDate"/>.</summary>
 public enum WhenKind { Inbox, Today, Upcoming, Anytime, Someday }
 
+/// <summary>How often a task comes back once it's completed (see <see cref="Tasks.TaskRepeat"/>).</summary>
+public enum RepeatKind { None, Daily, Weekly, Monthly, Yearly }
+
 /// <summary>
 /// A single to-do. It is both the stored model and what a list row binds to.
 /// </summary>
@@ -59,6 +62,19 @@ public partial class TodoItem : ObservableObject
 
     [ObservableProperty]
     public partial bool IsFavorite { get; set; }
+
+    /// <summary>How often it repeats: completing it makes the next one, which takes the rule over.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRepeating), nameof(RepeatText))]
+    public partial RepeatKind Repeat { get; set; }
+
+    /// <summary>The completed task whose repeat made this one, so reopening that one can take this back.</summary>
+    public Guid? RepeatedFrom { get; init; }
+
+    public bool IsRepeating => Repeat != RepeatKind.None;
+
+    /// <summary>"Todas as semanas", or empty when it doesn't repeat.</summary>
+    public string RepeatText => IsRepeating ? Tasks.TaskRepeat.Describe(Repeat) : "";
 
     [ObservableProperty]
     public partial DateTimeOffset? CompletedAt { get; set; }
