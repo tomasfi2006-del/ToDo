@@ -35,6 +35,7 @@
             </TitleBar.Content>
         </TitleBar>
 
-        <Frame x:Name="RootFrame" Grid.Row="1" />
+        <!-- Hosted directly: a Frame would animate the page in on startup. -->
+        <local:MainPage x:Name="MainView" Grid.Row="1" />
     </Grid>
 </Window>

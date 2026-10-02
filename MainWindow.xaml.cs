@@ -11,8 +11,13 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        // Absolute, so the icon is found whatever the working directory is.
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+
+        // Absolute, so it's found whatever the working directory; the icon is cosmetic,
+        // so a missing file (e.g. an unpackaged build without the assets) mustn't stop the app.
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        if (File.Exists(icon))
+            AppWindow.SetIcon(icon);
+
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1120, 780));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -20,6 +25,6 @@ public sealed partial class MainWindow : Window
             presenter.PreferredMinimumHeight = 480;
         }
 
-        RootFrame.Navigate(typeof(MainPage));
+        Closed += (_, _) => App.Store.Flush();
     }
 }

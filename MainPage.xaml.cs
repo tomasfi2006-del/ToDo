@@ -1,15 +1,55 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Teta.Models;
+using Teta.Tasks;
 using Teta.ViewModels;
+using Windows.UI.Core;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace Teta;
 
 public sealed partial class MainPage : Page
 {
-    public MainViewModel ViewModel { get; } = new();
+    private readonly DispatcherQueueTimer _noticeTimer;
+    private readonly DispatcherQueueTimer _warmUpTimer;
+
+    public MainViewModel ViewModel { get; } = new(App.Store);
 
     public MainPage()
     {
         InitializeComponent();
+
+        _noticeTimer = DispatcherQueue.CreateTimer();
+        _noticeTimer.Interval = TimeSpan.FromSeconds(5);
+        _noticeTimer.IsRepeating = false;
+        _noticeTimer.Tick += (_, _) => ViewModel.IsNoticeOpen = false;
+
+        // Build the composer just after the first frame, so the first Ctrl+N opens it instantly
+        // without slowing the start.
+        _warmUpTimer = DispatcherQueue.CreateTimer();
+        _warmUpTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _warmUpTimer.IsRepeating = false;
+        _warmUpTimer.Tick += (_, _) => LoadComposer();
+        Loaded += (_, _) => _warmUpTimer.Start();
+
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.IsNoticeOpen) && ViewModel.IsNoticeOpen)
+            {
+                _noticeTimer.Stop();
+                _noticeTimer.Start();
+            }
+        };
+        ViewModel.Composer.Draft.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TaskDraft.When))
+                SyncWhenChips();
+        };
+
         Nav.SelectedItem = TodayItem;
     }
 
@@ -18,4 +58,161 @@ public sealed partial class MainPage : Page
         if ((args.SelectedItem as NavigationViewItem)?.Tag is string tag && Enum.TryParse<ViewKind>(tag, out var view))
             ViewModel.Navigate(view);
     }
+
+    // Headers don't hover or take focus like task rows; every row gets a name for screen readers.
+    private void TaskList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue)
+            return;
+        var container = args.ItemContainer;
+        var isTask = args.Item is TodoItem;
+        container.IsHitTestVisible = isTask;
+        container.IsTabStop = isTask;
+        AutomationProperties.SetName(container, args.Item switch
+        {
+            TodoItem item => Ui.Describe(item),
+            GroupHeader header => header.Title,
+            _ => "",
+        });
+    }
+
+    private void NewTask_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        OpenComposer();
+        args.Handled = true;
+    }
+
+    private void NewTask_Click(object sender, RoutedEventArgs e) => OpenComposer();
+
+    private void OpenComposer()
+    {
+        ViewModel.OpenComposer();
+        LoadComposer();
+        // Focus once it's laid out; focusing also scrolls it into view.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ComposerTitle?.Focus(FocusState.Programmatic));
+    }
+
+    private void LoadComposer()
+    {
+        _warmUpTimer.Stop();
+        if (Composer is null)
+            FindName(nameof(Composer));
+        SyncWhenChips();
+    }
+
+    private void CloseComposer(bool discard)
+    {
+        if (discard)
+            ViewModel.DiscardComposer();
+        else
+            ViewModel.CloseComposer();
+        NewTaskButton.Focus(FocusState.Programmatic);
+    }
+
+    private void CreateTask(bool keepOpen)
+    {
+        if (!ViewModel.Create(keepOpen))
+            return;
+        if (keepOpen)
+            ComposerTitle?.Focus(FocusState.Programmatic);
+        else
+            NewTaskButton.Focus(FocusState.Programmatic);
+    }
+
+    // Ctrl+Enter creates from anywhere in the composer, before a text box can take the key.
+    private void Composer_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && IsDown(VirtualKey.Control))
+        {
+            CreateTask(keepOpen: false);
+            e.Handled = true;
+        }
+    }
+
+    // Escape bubbles up here only if nothing inside (an open calendar, say) used it first.
+    private void Composer_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape)
+        {
+            CloseComposer(discard: false);
+            e.Handled = true;
+        }
+    }
+
+    private void SingleLine_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            CreateTask(keepOpen: true);
+            e.Handled = true;
+        }
+    }
+
+    private void Create_Click(object sender, RoutedEventArgs e) => CreateTask(keepOpen: false);
+
+    private void Discard_Click(object sender, RoutedEventArgs e) => CloseComposer(discard: true);
+
+    private void WhenChip_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse<WhenChoice>(tag, out var when))
+            return;
+        var draft = ViewModel.Composer.Draft;
+        draft.When = when;
+        // Picking "Escolher dia" opens the calendar straight away.
+        if (when == WhenChoice.Date && draft.Date is null)
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (DatePicker is not null)
+                    DatePicker.IsCalendarOpen = true;
+            });
+    }
+
+    // The chips follow the draft when it changes in code (opening, clearing).
+    private void SyncWhenChips()
+    {
+        if (WhenChips is null)
+            return;
+        var when = ViewModel.Composer.Draft.When.ToString();
+        foreach (var chip in WhenChips.Children.OfType<RadioButton>())
+            chip.IsChecked = chip.Tag as string == when;
+    }
+
+    private void ClearDeadline_Click(object sender, RoutedEventArgs e) => ViewModel.Composer.Draft.Deadline = null;
+
+    private void NewChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || sender is not TextBox box)
+            return;
+        var text = box.Text.Trim();
+        if (text.Length > 0)
+            ViewModel.Composer.Draft.Checklist.Add(new DraftChecklistItem(text));
+        box.Text = "";
+        e.Handled = true;
+    }
+
+    // Enter in an existing item moves on to adding the next one.
+    private void ChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter)
+            return;
+        NewChecklistItem?.Focus(FocusState.Programmatic);
+        e.Handled = true;
+    }
+
+    private void RemoveChecklistItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is DraftChecklistItem item)
+            ViewModel.Composer.Draft.Checklist.Remove(item);
+    }
+
+    private void NoticeAction_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.IsNoticeOpen = false;
+        var tag = ViewModel.NoticeView.ToString();
+        if (Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item)
+            Nav.SelectedItem = item;
+    }
+
+    private static bool IsDown(VirtualKey key) =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 }
