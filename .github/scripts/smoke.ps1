@@ -1,7 +1,8 @@
 #Requires -Version 7
 <#
-  Starts the unpackaged app, creates a task with the keyboard, restarts it and checks the
-  task was saved and loads back. Along the way it prints what UI Automation sees (fields,
+  Starts the unpackaged app, creates a task with the keyboard, opens it in the details pane,
+  renames and completes it, deletes another one into the trash, restarts the app and checks
+  the data file and that the tasks load back. Along the way it prints what UI Automation sees (fields,
   rows, buttons and where they are), fails if rows overlap the composer or each other,
   and takes screenshots. Fails if the app crashes.
 #>
@@ -105,7 +106,16 @@ function Show-State([System.Diagnostics.Process] $p, [string] $label) {
     }
 }
 
-# Rows must not overlap each other, the composer's fields or its buttons.
+function Test-Within($element, $ancestor) {
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    for ($e = $walker.GetParent($element); $null -ne $e; $e = $walker.GetParent($e)) {
+        if ([System.Windows.Automation.Automation]::Compare($e, $ancestor)) { return $true }
+    }
+    return $false
+}
+
+# Rows must not overlap each other, nor the fields and buttons of the composer or the details pane
+# (a row's own button, the round check mark, is part of it).
 function Test-Overlaps([System.Diagnostics.Process] $p, [string] $label) {
     $rows = Find-All $p $Types::ListItem
     $others = @(Find-All $p $Types::Edit) + @(Find-All $p $Types::Button | Where-Object { $_.Current.Name })
@@ -113,6 +123,7 @@ function Test-Overlaps([System.Diagnostics.Process] $p, [string] $label) {
     for ($i = 0; $i -lt $rows.Count; $i++) {
         $a = $rows[$i].Current.BoundingRectangle
         foreach ($b in @($rows | Select-Object -Skip ($i + 1)) + $others) {
+            if (Test-Within $b $rows[$i]) { continue }
             $r = [System.Windows.Rect]::Intersect($a, $b.Current.BoundingRectangle)
             if (-not $r.IsEmpty -and $r.Width -gt 1 -and $r.Height -gt 1) {
                 Write-Host "::error::$label - '$($rows[$i].Current.Name)' overlaps '$($b.Current.Name)'."
@@ -122,6 +133,33 @@ function Test-Overlaps([System.Diagnostics.Process] $p, [string] $label) {
     }
     if ($found -eq 0) { Write-Host "$label - no overlaps among $($rows.Count) rows and $($others.Count) controls." }
     $script:overlaps += $found
+}
+
+function Find-Row([System.Diagnostics.Process] $p, [string] $name) {
+    Find-All $p $Types::ListItem | Where-Object { $_.Current.Name -like "$name*" } | Select-Object -First 1
+}
+
+function Select-Item($element) {
+    $element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 800
+}
+
+function Invoke-Button([System.Diagnostics.Process] $p, [string] $name) {
+    $button = Find-Named $p $Types::Button $name
+    if (-not $button) {
+        Write-Host "::error::No button '$name'."
+        Show-State $p "looking for '$name'"
+        exit 1
+    }
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 800
+}
+
+function Fail([System.Diagnostics.Process] $p, [string] $message) {
+    Write-Host "::error::$message"
+    Show-State $p 'at the failure'
+    Stop-App $p
+    exit 1
 }
 
 function Send-Keys([System.Diagnostics.Process] $p, [string] $keys) {
@@ -190,29 +228,65 @@ if (-not $created) {
     Assert-Running $app 'while creating a task through UI Automation'
 }
 
-# 3. Close it and check that the task reached the data file.
+# 3. Open it in the details pane, rename it and complete it: it stays in Today, struck through.
+Select-Item (Find-Row $app 'Comprar pao')
+Save-Screenshot '05-details'
+Show-State $app 'details pane open'
+Test-Overlaps $app 'Details pane open'
+$title = Find-Named $app $Types::Edit 'Título'
+if (-not $title) { Fail $app 'The details pane did not open.' }
+$title.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Comprar pao e leite')
+Start-Sleep -Milliseconds 500
+Invoke-Button $app 'Concluir Comprar pao e leite'
+Save-Screenshot '06-completed'
+Show-State $app 'after completing'
+if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'A task completed today left its list.' }
+if (-not (Find-Named $app $Types::Button 'Reabrir Comprar pao e leite')) { Fail $app 'The task does not show as completed.' }
+
+# 4. Create another task and delete it from the pane: it leaves the list and shows in the trash.
+Send-Keys $app '^n'
+Send-Keys $app 'Apagar isto'
+Send-Keys $app '{ENTER}'
+Send-Keys $app '{ESC}'
+$row = Find-Row $app 'Apagar isto'
+if (-not $row) { Fail $app 'The second task was not created.' }
+Select-Item $row
+Invoke-Button $app 'Apagar'
+Save-Screenshot '07-deleted'
+Show-State $app 'after Apagar'
+if (Find-Row $app 'Apagar isto') { Fail $app 'The deleted task is still in the list.' }
+Select-Item (Find-All $app $Types::ListItem | Where-Object { $_.Current.Name -eq 'Lixo' } | Select-Object -First 1)
+Save-Screenshot '08-trash'
+Show-State $app 'trash'
+Test-Overlaps $app 'Trash'
+if (-not (Find-Row $app 'Apagar isto')) { Fail $app 'The deleted task is not in the trash.' }
+Assert-Running $app 'while editing and deleting'
+
+# 5. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
     Write-Host "::error::No data file at $dataFile."
     exit 1
 }
 $json = Get-Content $dataFile -Raw
-if ($json -notmatch 'Comprar pao') {
-    Write-Host "::error::The new task is not in $dataFile."
-    Write-Host $json
-    exit 1
-}
 Write-Host "Saved: $json"
-
-# 4. Start again: the saved task must load back.
-$app = Start-App
-Save-Screenshot '05-relaunch'
-Show-State $app 'relaunched'
-if (@(Find-All $app $Types::ListItem | Where-Object { $_.Current.Name -like 'Comprar pao*' }).Count -eq 0) {
-    Write-Host '::error::The saved task did not load back.'
-    Stop-App $app
+$items = ($json | ConvertFrom-Json).Items
+$done = $items | Where-Object Title -eq 'Comprar pao e leite'
+$trashed = $items | Where-Object Title -eq 'Apagar isto'
+if (-not $done -or -not $done.IsDone -or -not $done.CompletedAt) {
+    Write-Host '::error::The renamed, completed task was not saved as such.'
     exit 1
 }
+if (-not $trashed -or -not $trashed.IsTrashed -or -not $trashed.TrashedAt) {
+    Write-Host '::error::The deleted task was not saved in the trash.'
+    exit 1
+}
+
+# 6. Start again: the completed task loads back, still in Today until the day ends.
+$app = Start-App
+Save-Screenshot '09-relaunch'
+Show-State $app 'relaunched'
+if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back.' }
 Stop-App $app
 
 if ($script:overlaps -gt 0) {
