@@ -52,11 +52,12 @@ jobs:
       - name: Build (unpackaged, for the smoke run)
         run: |
           git clean -xdfq
-          dotnet build Teta.csproj -c Release -p:Platform=x64 -p:SelfContained=true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o smoke
+          dotnet build Teta.csproj -c Release -p:Platform=x64 -p:SelfContained=true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
 
+      # Run it where the build put it: the compiled XAML and its resource index must stay together.
       - name: Smoke run (start, create a task, restart)
         shell: pwsh
-        run: ./.github/scripts/smoke.ps1 -Exe smoke/Teta.exe -Out screenshots
+        run: ./.github/scripts/smoke.ps1 -Exe bin/x64/Release/net10.0-windows10.0.26100.0/win-x64/Teta.exe -Out screenshots
 
       - name: Upload screenshots
         if: always()
