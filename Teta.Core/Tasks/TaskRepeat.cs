@@ -87,30 +87,14 @@ public static class TaskRepeat
 
     private static TodoItem Copy(TodoItem source, DateOnly day, int shift, DateOnly today, DateTimeOffset now, Guid? parentId, Guid? repeatedFrom)
     {
-        var copy = new TodoItem
-        {
-            CreatedAt = now,
-            RepeatedFrom = repeatedFrom,
-            Title = source.Title,
-            Notes = source.Notes,
-            Tags = source.Tags,
-            IsFavorite = source.IsFavorite,
-            ParentId = parentId,
-            Deadline = source.Deadline?.AddDays(shift),
-            // Same time on the clock, even across a change to or from summer time.
-            Reminder = source.Reminder is { } r
-                ? TaskReminders.At(DateOnly.FromDateTime(r.LocalDateTime).AddDays(shift), TimeOnly.FromDateTime(r.LocalDateTime))
-                : null,
-        };
+        var copy = TaskCopy.Fresh(source, now, parentId, repeatedFrom);
+        copy.Deadline = source.Deadline?.AddDays(shift);
+        // Same time on the clock, even across a change to or from summer time.
+        copy.Reminder = source.Reminder is { } r
+            ? TaskReminders.At(DateOnly.FromDateTime(r.LocalDateTime).AddDays(shift), TimeOnly.FromDateTime(r.LocalDateTime))
+            : null;
         TaskSchedule.Apply(copy, WhenChoice.Date, day, today);
         TaskSchedule.AssignProject(copy, source.ProjectId);
-        foreach (var checklist in source.Checklists)
-        {
-            var fresh = new Checklist { Title = checklist.Title };
-            foreach (var item in checklist.Items)
-                fresh.Items.Add(new ChecklistItem { Text = item.Text });
-            copy.Checklists.Add(fresh);
-        }
         return copy;
     }
 }

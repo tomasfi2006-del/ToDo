@@ -40,6 +40,9 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Favoritos**: a estrela na linha ou no painel junta a tarefa à lista **Favoritos**, no topo do menu. Uma favorita não sai sozinha do Lixo.
 - **Registo por dia**: no Registo, "Todos", "Hoje", "Ontem" ou "Outro dia…" mostram só as tarefas concluídas nesse dia.
 - **Repetir**: no criador e no painel, "Repetir" faz uma tarefa voltar todos os dias, semanas, meses ou anos. Ao concluí-la, a próxima aparece logo, para o passo seguinte ao dia em que esta era (ou a seguir a hoje, se não tinha dia), com as subtarefas e as checklists por marcar; o prazo anda o mesmo. As repetições que ficaram para trás são saltadas. Reabrir a concluída tira a próxima, se ainda não fizeste nada nela. A linha mostra o ícone de repetir.
+- **Atalhos na lista**: com uma ou mais tarefas escolhidas, `Ctrl+K` conclui ou reabre, `Ctrl+D` duplica, `Delete` apaga e `Alt+↑`/`Alt+↓` sobem ou descem a tarefa. `Ctrl+1` a `Ctrl+6` vão para Entrada, Hoje, Próximos, A qualquer altura, Algum dia e Registo.
+- **Desfazer**: `Ctrl+Z` desfaz a última mudança (apagar, concluir, mover, mudar o dia ou a lista, reagendar), até 30 seguidas. Os avisos de apagar e de reagendar também têm "Desfazer".
+- **Duplicar** (no painel ou com `Ctrl+D`) faz outra tarefa igual, com as subtarefas e as checklists por marcar. **Transformar em lista** (no painel) faz da tarefa uma lista, com as subtarefas como tarefas, e a tarefa vai para o Lixo. **Concluir todas as tarefas**, no menu `⋯` de uma lista, conclui as que estão abertas, com um só "Desfazer".
 - **Lembretes**: no criador e no painel, "Lembrete" com dia e hora (só o dia: às 9:00; só a hora: a próxima vez que chegar). Enquanto a app está aberta, à hora certa aparece uma notificação do Windows e uma barra por cima da lista, que fica até a fechares; "Abrir", ou um clique na notificação, abre a tarefa. Um lembrete que passou com a app fechada aparece quando a abres, se foi há menos de 12 horas. A linha mostra um sino. Numa tarefa que se repete, a próxima fica com o lembrete à mesma hora.
 
 ## Requisitos
@@ -85,6 +88,12 @@ Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais len
 | `Enter` no título do painel | Passa para as notas |
 | `Enter` no título ou num item de uma checklist | Vai para a linha de adicionar outro item |
 | `Ctrl+F` | Vai para a pesquisa |
+| `Ctrl+Z` | Desfaz a última mudança |
+| `Ctrl+1` … `Ctrl+6` | Entrada, Hoje, Próximos, A qualquer altura, Algum dia, Registo |
+| `Ctrl+K` na lista | Conclui ou reabre as tarefas escolhidas |
+| `Ctrl+D` na lista | Duplica a tarefa escolhida |
+| `Delete` na lista | Apaga as tarefas escolhidas (com "Desfazer") |
+| `Alt+↑` / `Alt+↓` na lista | Sobe ou desce a tarefa escolhida |
 | `Esc` na pesquisa | Limpa a pesquisa e volta à lista |
 | `Enter` no nome de uma lista nova | Cria a lista |
 
@@ -129,6 +138,7 @@ A cada push, `.github/workflows/ci.yml`:
    - cria uma subtarefa, vê-a indentada e conclui-a com a principal;
    - escolhe duas tarefas, junta-lhes uma etiqueta e conclui-as de uma vez;
    - arrasta com o rato uma tarefa para cima de outra e para "Algum dia" (aviso, não falha, se o runner não aceitar arrastos sintéticos);
+   - duplica uma tarefa no painel e confirma que ficam duas;
    - cria uma tarefa que se repete todos os dias, conclui-a e vê a próxima em "Próximos"; reabre-a e confirma que essa sai;
    - reinicia e confirma o que ficou guardado, listas incluídas;
    - com um lembrete que passou enquanto a app estava fechada, confirma que aparece ao abrir e que "Abrir" abre a tarefa;

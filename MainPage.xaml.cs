@@ -246,6 +246,7 @@ public sealed partial class MainPage : Page
             {
                 Visibility = Visibility.Collapsed,
                 CreateList = () => NewListAsync(open: false),
+                ConvertToList = task => ConvertToListAsync(task),
             };
             ContentRoot.Children.Add(_details);
             ArrangePanes();
@@ -567,6 +568,80 @@ public sealed partial class MainPage : Page
         foreach (var checklist in ViewModel.Composer.Draft.Checklists)
             if (checklist.Items.Remove(item))
                 return;
+    }
+
+    // Ctrl+Z puts back the latest change, unless a text box is there to undo its own typing first.
+    private void Undo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or AutoSuggestBox)
+            return;
+        args.Handled = ViewModel.Undo();
+    }
+
+    // Ctrl+1 to Ctrl+6: Entrada, Hoje, Próximos, A qualquer altura, Algum dia, Registo.
+    private static readonly ViewKind[] NumberedViews =
+        [ViewKind.Inbox, ViewKind.Today, ViewKind.Upcoming, ViewKind.Anytime, ViewKind.Someday, ViewKind.Logbook];
+
+    private void GoTo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        var index = (int)sender.Key - (int)VirtualKey.Number1;
+        if (index < 0 || index >= NumberedViews.Length)
+            return;
+        ViewModel.Navigate(NumberedViews[index]);
+        args.Handled = true;
+    }
+
+    // With a task or tasks picked in the list: Ctrl+K completes or reopens, Ctrl+D duplicates, Delete trashes, Alt+Up and
+    // Alt+Down move it. Typing in a field of a row is left alone.
+    private void TaskList_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.OriginalSource is TextBox or AutoSuggestBox or PasswordBox)
+            return;
+        var tasks = TaskList.SelectedItems.OfType<TodoItem>().ToList();
+        if (tasks.Count == 0)
+            return;
+
+        if (e.Key == VirtualKey.K && IsDown(VirtualKey.Control))
+        {
+            if (tasks.Count == 1)
+                ViewModel.ToggleDone(tasks[0]);
+            else
+                ViewModel.BulkToggleDone();
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.D && IsDown(VirtualKey.Control) && tasks.Count == 1 && !ViewModel.IsTrashView)
+        {
+            ViewModel.Duplicate(tasks[0]);
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Delete && !ViewModel.IsTrashView)
+        {
+            if (tasks.Count == 1)
+                ViewModel.Trash(tasks[0]);
+            else
+                ViewModel.BulkTrash();
+            e.Handled = true;
+        }
+        else if (e.Key is VirtualKey.Up or VirtualKey.Down && IsDown(VirtualKey.Menu) && tasks.Count == 1)
+        {
+            MoveByKey(tasks[0], e.Key == VirtualKey.Up ? -1 : 1);
+            e.Handled = true;
+        }
+    }
+
+    // Puts the task one place up (-1) or down (1) among the tasks next to it in its section.
+    private void MoveByKey(TodoItem item, int step)
+    {
+        if (!ViewModel.CanReorder)
+            return;
+        var passed = Neighbour(item, step, [item]);
+        if (passed is null)
+            return;
+        var beyond = Neighbour(passed, step, [item]);
+        if (step < 0)
+            ViewModel.MoveTasks([item], beyond, passed);
+        else
+            ViewModel.MoveTasks([item], passed, beyond);
     }
 
     private void RescheduleOverdue_Click(object sender, RoutedEventArgs e) => ViewModel.RescheduleOverdue();

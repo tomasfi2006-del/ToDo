@@ -32,6 +32,9 @@ public sealed partial class TaskDetailsPane : UserControl
     /// <summary>Asks for a new list, from the "Lista" menu. The page sets it: it owns the dialog.</summary>
     public Func<Task<Project?>>? CreateList { get; set; }
 
+    /// <summary>Asks for a name and turns a task into a list; set by the page, which owns the dialog.</summary>
+    public Func<TodoItem, Task>? ConvertToList { get; set; }
+
     private TodoItem? Item => ViewModel.Editor.Item;
 
     public void FocusTitle() => TitleBox.Focus(FocusState.Programmatic);
@@ -239,6 +242,18 @@ public sealed partial class TaskDetailsPane : UserControl
         ViewModel.AddSubtask(item, NewSubtask.Text);
         NewSubtask.Text = "";
         e.Handled = true;
+    }
+
+    private void Duplicate_Click(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item)
+            ViewModel.Duplicate(item);
+    }
+
+    private void ConvertToList_Click(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item && ConvertToList is not null)
+            _ = ConvertToList(item);
     }
 
     private void Trash_Click(object sender, RoutedEventArgs e)

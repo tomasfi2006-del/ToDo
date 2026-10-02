@@ -99,6 +99,21 @@ public sealed partial class MainPage
             _ = RenameListAsync(project);
     }
 
+    private void CompleteCurrentList_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CurrentProject is { } project)
+            ViewModel.CompleteList(project);
+    }
+
+    /// <summary>"Transformar em lista": asks for the name (the task's title to start with) and makes the task the list.</summary>
+    private async Task ConvertToListAsync(TodoItem task)
+    {
+        if (await AskListNameAsync("Transformar em lista", "Criar", null, task.Title) is not { } name || ViewModel.AddProject(name) is not { } project)
+            return;
+        ViewModel.ConvertToList(task, project);
+        ViewModel.Navigate(ViewKind.Project, project);
+    }
+
     private void DeleteCurrentList_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.CurrentProject is { } project)
@@ -138,11 +153,14 @@ public sealed partial class MainPage
     /// The name dialog, for a new list or for renaming <paramref name="renaming"/>. The button only
     /// turns on for a name that can be used, and a name that can't says why. Null if cancelled.
     /// </summary>
-    private async Task<string?> AskListNameAsync(string title, string action, Project? renaming)
+    private async Task<string?> AskListNameAsync(string title, string action, Project? renaming, string? suggestion = null)
     {
+        var initial = ListNames.Clean(suggestion ?? "");
+        if (initial.Length > ListNames.MaxLength)
+            initial = initial[..ListNames.MaxLength];
         var box = new TextBox
         {
-            Text = renaming?.Name ?? "",
+            Text = renaming?.Name ?? initial,
             PlaceholderText = "Por exemplo, Casa ou Trabalho",
             MaxLength = ListNames.MaxLength,
         };

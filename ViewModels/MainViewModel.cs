@@ -38,7 +38,9 @@ public sealed partial class MainViewModel : ObservableObject
     private Dictionary<Guid, (int Done, int Total)> _progress = [];
     private DateOnly _today = PtDates.Today();
     private bool _refreshQueued;
-    private IReadOnlyList<TodoItem> _undoItems = [];
+    private readonly UndoStack _undo = new();
+    // What the notice on screen undoes when its "Desfazer" is pressed.
+    private UndoEntry? _noticeUndo;
 
     // The tag the list is filtered by, without the '#'.
     private string? _activeTag;
@@ -342,7 +344,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void BulkToggleDone()
     {
-        BulkOps.SetDone(Store.Items, SelectedItems, !BulkOps.AllDone(SelectedItems), DateTimeOffset.Now);
+        var done = !BulkOps.AllDone(SelectedItems);
+        _undo.Remember(done ? "Tarefas concluídas." : "Tarefas reabertas.", Family(SelectedItems));
+        BulkOps.SetDone(Store.Items, SelectedItems, done, DateTimeOffset.Now);
         DescribeSelection();
     }
 
@@ -354,12 +358,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void BulkChoose(WhenChoice choice)
     {
+        _undo.Remember("Dia das tarefas mudado.", SelectedItems);
         BulkOps.Choose(SelectedItems, choice, null, PtDates.Today());
         DescribeSelection();
     }
 
     public void BulkProject(Project? project)
     {
+        _undo.Remember("Lista das tarefas mudada.", Family(SelectedItems));
         BulkOps.AssignProject(Store.Items, SelectedItems, project?.Id);
         DescribeSelection();
     }
@@ -381,8 +387,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Sends every selected task to the trash, with one "Desfazer" for all.</summary>
     public void BulkTrash()
     {
-        _undoItems = BulkOps.Trash(Store.Items, SelectedItems, DateTimeOffset.Now);
-        ShowNotice(_undoItems.Count == 1 ? "Tarefa apagada." : $"{_undoItems.Count} tarefas apagadas.", NoticeAction.Undo, View, CurrentProject);
+        TrashWithUndo(SelectedItems);
         ClearSelection();
     }
 
@@ -405,6 +410,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Puts dragged tasks between two rows (either may be null at the ends), keeping their own order.</summary>
     public void MoveTasks(IReadOnlyList<TodoItem> items, TodoItem? after, TodoItem? before)
     {
+        _undo.Remember("Ordem mudada.", items);
         foreach (var item in TaskOrder.Sort(items))
         {
             TaskOrder.Place(Store.Items, item, after, before);
@@ -421,10 +427,10 @@ public sealed partial class MainViewModel : ObservableObject
             Editor.Close();
         if (view == ViewKind.Trash)
         {
-            _undoItems = BulkOps.Trash(Store.Items, items, DateTimeOffset.Now);
-            ShowNotice(_undoItems.Count == 1 ? "Tarefa apagada." : $"{_undoItems.Count} tarefas apagadas.", NoticeAction.Undo, View, CurrentProject);
+            TrashWithUndo(items);
             return;
         }
+        _undo.Remember(items.Count == 1 ? "Tarefa movida." : "Tarefas movidas.", Family(items));
         TaskOrder.Drop(Store.Items, items, view, project?.Id, PtDates.Today());
         var where = view == ViewKind.Project ? project?.Name ?? "" : TaskViews.Title(view);
         ShowNotice(items.Count == 1 ? $"Tarefa movida para «{where}»." : $"{items.Count} tarefas movidas para «{where}».", NoticeAction.Show, view, project);
@@ -433,6 +439,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Drops tasks on another task: they become its subtasks where allowed. Returns how many did.</summary>
     public int NestUnder(IReadOnlyList<TodoItem> items, TodoItem parent)
     {
+        _undo.Remember("Subtarefa criada.", Family(items).Append(parent));
         var nested = TaskOrder.DropOnTask(Store.Items, items, parent);
         if (nested.Count < items.Count)
             ShowNotice("Uma subtarefa não pode ter subtarefas, nem uma tarefa com subtarefas pode passar a ser uma.", NoticeAction.None, View, CurrentProject);
@@ -449,13 +456,18 @@ public sealed partial class MainViewModel : ObservableObject
         var late = Store.Items.Where(i => TaskViews.IsOverdue(i, today)).ToList();
         if (late.Count == 0)
             return 0;
+        var entry = _undo.Remember("Tarefas reagendadas.", late);
         BulkOps.Reschedule(late, today);
-        ShowNotice(late.Count == 1 ? "Tarefa reagendada para hoje." : $"{late.Count} tarefas reagendadas para hoje.", NoticeAction.None, View, CurrentProject);
+        ShowUndoNotice(late.Count == 1 ? "Tarefa reagendada para hoje." : $"{late.Count} tarefas reagendadas para hoje.", entry);
         return late.Count;
     }
 
     /// <summary>Completes a task (and its open subtasks) or opens it again.</summary>
-    public void ToggleDone(TodoItem item) => Subtasks.SetDone(Store.Items, item, !item.IsDone, DateTimeOffset.Now);
+    public void ToggleDone(TodoItem item)
+    {
+        _undo.Remember(item.IsDone ? "Tarefa reaberta." : "Tarefa concluída.", Family([item]));
+        Subtasks.SetDone(Store.Items, item, !item.IsDone, DateTimeOffset.Now);
+    }
 
     /// <summary>Favorites or unfavorites a task.</summary>
     public void ToggleFavorite(TodoItem item) => item.IsFavorite = !item.IsFavorite;
@@ -465,11 +477,76 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Editor.Item == item)
             Editor.Close();
-        _undoItems = Subtasks.Trash(Store.Items, item, DateTimeOffset.Now);
-        var subtasks = _undoItems.Count - 1;
-        ShowNotice(
+        var entry = _undo.Remember("Tarefa apagada.", Family([item]));
+        var subtasks = Subtasks.Trash(Store.Items, item, DateTimeOffset.Now).Count - 1;
+        ShowUndoNotice(
             subtasks switch { <= 0 => "Tarefa apagada.", 1 => "Tarefa e a subtarefa dela apagadas.", _ => $"Tarefa e as {subtasks} subtarefas dela apagadas." },
-            NoticeAction.Undo, View, CurrentProject);
+            entry);
+    }
+
+    // Trashes the tasks and their subtasks, with a notice that undoes it.
+    private void TrashWithUndo(IReadOnlyCollection<TodoItem> items)
+    {
+        var entry = _undo.Remember("Tarefas apagadas.", Family(items));
+        var count = BulkOps.Trash(Store.Items, items, DateTimeOffset.Now).Count;
+        ShowUndoNotice(count == 1 ? "Tarefa apagada." : $"{count} tarefas apagadas.", entry);
+    }
+
+    // The tasks and their subtasks, each once: what a change to them can touch.
+    private IReadOnlyList<TodoItem> Family(IEnumerable<TodoItem> items) =>
+        items.SelectMany(i => Subtasks.WithChildren(Store.Items, i)).Distinct().ToList();
+
+    /// <summary>"Duplicar": the task again (with its subtasks), right after it.</summary>
+    public void Duplicate(TodoItem item)
+    {
+        if (!Store.IsReady)
+            return;
+        var copies = TaskCopy.Duplicate(Store.Items, item, DateTimeOffset.Now);
+        foreach (var copy in copies)
+            Store.Add(copy);
+        ShowNotice(copies.Count == 1 ? "Tarefa duplicada." : "Tarefa duplicada, com as subtarefas.", NoticeAction.None, View, CurrentProject);
+    }
+
+    /// <summary>"Transformar em lista": the task becomes the list <paramref name="project"/>, with its subtasks as tasks.</summary>
+    public void ConvertToList(TodoItem task, Project project)
+    {
+        if (Editor.Item == task)
+            Editor.Close();
+        _undo.Remember("Tarefa transformada em lista.", Family([task]));
+        var moved = ProjectOps.FromTask(Store.Items, task, project, DateTimeOffset.Now);
+        ShowNotice(
+            moved.Count == 0 ? $"Criada a lista «{project.Name}»." : $"Criada a lista «{project.Name}», com {moved.Count} tarefas.",
+            NoticeAction.Show, ViewKind.Project, project);
+    }
+
+    /// <summary>"Concluir todas": every open task of the list is completed, with one "Desfazer".</summary>
+    public void CompleteList(Project project)
+    {
+        var entry = _undo.Remember("Lista concluída.", Store.Items.Where(i => i.ProjectId == project.Id && TaskViews.IsOpen(i)));
+        var done = ProjectOps.CompleteAll(Store.Items, project, DateTimeOffset.Now);
+        if (done.Count == 0)
+        {
+            _undo.Undo(entry);
+            ShowNotice("A lista não tem tarefas abertas.", NoticeAction.None, View, CurrentProject);
+            return;
+        }
+        ShowUndoNotice(done.Count == 1 ? "Tarefa concluída." : $"{done.Count} tarefas concluídas.", entry);
+    }
+
+    private void ShowUndoNotice(string text, UndoEntry entry)
+    {
+        _noticeUndo = entry;
+        ShowNotice(text, NoticeAction.Undo, View, CurrentProject);
+    }
+
+    /// <summary>Ctrl+Z: puts back what the latest change did. False if there is nothing to undo.</summary>
+    public bool Undo()
+    {
+        if (_undo.UndoLatest() is not { } entry)
+            return false;
+        _noticeUndo = null;
+        ShowNotice($"Desfeito: {entry.Label.TrimEnd('.').ToLowerInvariant()}.", NoticeAction.None, View, CurrentProject);
+        return true;
     }
 
     /// <summary>Adds a subtask to <paramref name="parent"/>, where the parent is.</summary>
@@ -516,11 +593,9 @@ public sealed partial class MainViewModel : ObservableObject
         IsNoticeOpen = false;
         if (NoticeAction == NoticeAction.Show)
             return (NoticeView, NoticeProject);
-        if (NoticeAction == NoticeAction.Undo)
-            foreach (var item in _undoItems)
-                if (item.IsTrashed)
-                    item.Restore();
-        _undoItems = [];
+        if (NoticeAction == NoticeAction.Undo && _noticeUndo is { } entry)
+            _undo.Undo(entry);
+        _noticeUndo = null;
         return null;
     }
 

@@ -656,6 +656,16 @@ if ($read) {
     Assert-Running $app 'while dropping on the menu'
 }
 
+# 10f2. "Duplicar" in the pane makes the same task again, right next to it.
+Select-Item (Find-Nav $app 'Hoje')
+New-Task $app 'Copiar isto'
+Select-Item (Find-Row $app 'Copiar isto')
+Invoke-Button $app 'Duplicar'
+Invoke-Button $app 'Fechar'
+Save-Screenshot '15m2-duplicated'
+$copies = @(Find-All $app $Types::ListItem | Where-Object { $_.Current.Name -like 'Copiar isto*' })
+if ($copies.Count -ne 2) { Fail $app "Expected two 'Copiar isto' after duplicating, found $($copies.Count)." }
+
 # 10g. A task that repeats every day: completing it puts the next one in "Próximos", for tomorrow;
 # reopening it takes that one back.
 Select-Item (Find-Nav $app 'Hoje')

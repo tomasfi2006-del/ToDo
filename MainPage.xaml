@@ -14,6 +14,13 @@
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewTask_Invoked" />
+        <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="Undo_Invoked" />
+        <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="GoTo_Invoked" />
+        <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="GoTo_Invoked" />
+        <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="GoTo_Invoked" />
+        <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="GoTo_Invoked" />
+        <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="GoTo_Invoked" />
+        <KeyboardAccelerator Key="Number6" Modifiers="Control" Invoked="GoTo_Invoked" />
     </Page.KeyboardAccelerators>
 
     <Page.Resources>
@@ -774,6 +781,11 @@
                                         <FontIcon Glyph="&#xE8AC;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="CompleteCurrentList_Click" Text="Concluir todas as tarefas">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE73E;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutItem Click="DeleteCurrentList_Click" Text="Eliminar lista">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74D;" />
@@ -965,6 +977,7 @@
                     ItemContainerStyle="{StaticResource RowStyle}"
                     ItemTemplateSelector="{StaticResource RowSelector}"
                     ItemsSource="{x:Bind ViewModel.Rows}"
+                    KeyDown="TaskList_KeyDown"
                     SelectionChanged="TaskList_SelectionChanged"
                     SelectionMode="Extended">
                     <ListView.ItemContainerTransitions>
