@@ -12,7 +12,7 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -35,7 +35,6 @@
             </TitleBar.Content>
         </TitleBar>
 
-        <!-- Hosted directly: a Frame would animate the page in on startup. -->
-        <local:MainPage x:Name="MainView" Grid.Row="1" />
+        <!-- The page goes in row 1, added in code (see MainWindow.xaml.cs). -->
     </Grid>
 </Window>

@@ -42,6 +42,9 @@ function Show-CrashInfo {
         Write-Host
     $log = Join-Path $dataDir 'crash.log'
     if (Test-Path $log) { Get-Content $log | Write-Host }
+    $out = Split-Path $Exe
+    Write-Host "Resource files: $((Get-ChildItem $out -Filter *.pri -Name) -join ', ')"
+    Write-Host "Icon present: $(Test-Path (Join-Path $out 'Assets/AppIcon.ico'))"
 }
 
 function Start-App {

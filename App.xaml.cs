@@ -19,8 +19,10 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, e) => LogCrash(e.Exception);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
+        // WinUI's message often says more than the exception (e.g. the XAML line and position).
+        UnhandledException += (_, e) => Log($"{e.Message}{Environment.NewLine}{e.Exception}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log($"{e.ExceptionObject}");
+        DebugSettings.XamlResourceReferenceFailed += (_, e) => Log($"Resource not found: {e.Message}");
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -44,15 +46,13 @@ public partial class App : Application
         }
     }
 
-    // Leaves a trace of what went wrong; the crash itself carries on as usual.
-    private static void LogCrash(Exception? exception)
+    // Leaves a trace of what went wrong in crash.log; the crash itself carries on as usual.
+    private static void Log(string message)
     {
-        if (exception is null)
-            return;
         try
         {
             Directory.CreateDirectory(DataFolder);
-            File.AppendAllText(Path.Combine(DataFolder, "crash.log"), $"{DateTimeOffset.Now:O}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(Path.Combine(DataFolder, "crash.log"), $"{DateTimeOffset.Now:O}{Environment.NewLine}{message}{Environment.NewLine}{Environment.NewLine}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
