@@ -10,21 +10,22 @@ public enum ViewKind { Favorites, Inbox, Today, Upcoming, Anytime, Someday, Logb
 public sealed record TaskSection(string Key, string? Title, bool IsEvening, IReadOnlyList<TodoItem> Items);
 
 /// <summary>
-/// Which tasks each list shows, and in what sections. Open tasks show in their "Quando" list (or Favorites
-/// if marked); completed tasks move straight to the Logbook. A task in a list of the user's own also shows there.
-/// Trashed tasks are only in the Trash.
+/// Which tasks each list shows, and in what sections. Each task is in exactly one "Quando" list:
+/// while open, and also on the day it was completed (struck through, like Things); from the next
+/// day on, the Logbook. A task in a list of the user's own also shows there. Trashed tasks are only
+/// in the Trash.
 /// </summary>
 public static class TaskViews
 {
     public static bool IsOpen(TodoItem item) => !item.IsDone && !item.IsTrashed;
 
-    /// <summary>Shown in its "Quando" list: open, not trashed.</summary>
+    /// <summary>Shown in its "Quando" list: open, or completed today.</summary>
     public static bool IsInLists(TodoItem item, DateOnly today) =>
-        !item.IsTrashed && !item.IsDone;
+        !item.IsTrashed && (!item.IsDone || item.CompletedOn >= today);
 
-    /// <summary>Completed tasks are in the Logbook.</summary>
+    /// <summary>Completed before today. A completed task with no recorded day counts as old.</summary>
     public static bool IsInLogbook(TodoItem item, DateOnly today) =>
-        !item.IsTrashed && item.IsDone;
+        !item.IsTrashed && item.IsDone && !(item.CompletedOn >= today);
 
     /// <summary>
     /// The "Quando" list a task shows in, except that a scheduled task moves to Today when its day
@@ -46,7 +47,7 @@ public static class TaskViews
     {
         ViewKind.Trash => item.IsTrashed,
         ViewKind.Logbook => IsInLogbook(item, today) && (logbookDay is null || item.CompletedOn == logbookDay),
-        ViewKind.Favorites => !item.IsTrashed && !item.IsDone && item.IsFavorite,
+        ViewKind.Favorites => !item.IsTrashed && (!item.IsDone || item.CompletedOn >= today) && item.IsFavorite,
         ViewKind.Project => IsInLists(item, today) && project is not null && item.ProjectId == project,
         _ => IsInLists(item, today) && ViewOf(item, today) == view,
     };
