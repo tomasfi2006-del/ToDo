@@ -98,6 +98,8 @@ dotnet test Teta.Tests
 
 - Sempre em `%LOCALAPPDATA%\Teta`, instalada (MSIX) ou não, para os dados sobreviverem a atualizações e a desinstalar. O manifesto desliga a cópia privada que o Windows faria dessa pasta para a app instalada (`FileSystemWriteVirtualization`), por isso a versão instalada e a de `run.bat` usam o mesmo ficheiro. Uma versão MSIX antiga que guardava na pasta do pacote tem o `teta.json` copiado para lá na primeira abertura.
 
+A app abre uma só vez: abri-la outra vez traz a janela que já está aberta para a frente, para duas cópias não gravarem uma por cima da outra.
+
 O ficheiro é `teta.json`, com as tarefas e as listas. A escrita é atómica: primeiro vai para um `.tmp` e depois troca. Se o ficheiro estiver danificado, é copiado para `teta.corrupt-<data>.json` antes de se começar de novo. Se não puder ser lido, ou tiver sido escrito por uma versão mais recente, a app não grava por cima. Uma exceção não tratada fica registada em `crash.log`, na mesma pasta.
 
 ## Integração contínua
@@ -119,6 +121,7 @@ A cada push, `.github/workflows/ci.yml`:
    - escolhe duas tarefas, junta-lhes uma etiqueta e conclui-as de uma vez;
    - arrasta com o rato uma tarefa para cima de outra e para "Algum dia" (aviso, não falha, se o runner não aceitar arrastos sintéticos);
    - reinicia e confirma o que ficou guardado, listas incluídas.
+   - abre uma segunda cópia e confirma que ela fecha e deixa a primeira aberta.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.
 

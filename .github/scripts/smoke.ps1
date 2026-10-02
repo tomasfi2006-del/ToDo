@@ -717,6 +717,15 @@ Save-Screenshot '16-relaunch'
 Show-State $app 'relaunched'
 if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back.' }
 if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The saved list did not load back.' }
+
+# 12b. A second copy doesn't open a window of its own: it brings the first to the front and quits.
+$second = Start-Process -FilePath $Exe -PassThru
+if (-not $second.WaitForExit(15000)) {
+    $second.Kill()
+    Fail $app 'A second copy of the app stayed open.'
+}
+Assert-Running $app 'when a second copy was started'
+Write-Host 'A second copy closed and left the first one running.'
 Stop-App $app
 
 if ($script:overlaps -gt 0) {
