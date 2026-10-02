@@ -2,6 +2,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Teta.ViewModels;
 
+/// <summary>One bar of the Logbook's chart: how tall, what it says when hovered, and whether it is today.</summary>
+public sealed record DayBar(double Height, string Tip, bool IsToday);
+
 /// <summary>
 /// A section heading inside the task list. Instances are reused between refreshes,
 /// so a changed count updates in place instead of re-creating the row.

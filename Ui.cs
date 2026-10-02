@@ -36,6 +36,9 @@ public static class Ui
 
     public static bool AnyOf(bool a, bool b, bool c, bool d) => a || b || c || d;
 
+    /// <summary>A bar of the Logbook's chart: today's in the accent colour, the others softer.</summary>
+    public static Brush BarBrush(bool isToday) => (Brush)Application.Current.Resources[isToday ? "AccentFillColorDefaultBrush" : "ControlStrongFillColorDefaultBrush"];
+
     /// <summary>Rows closer together ("Aparência"). The page draws the rows again when it changes.</summary>
     public static bool Compact { get; set; }
 

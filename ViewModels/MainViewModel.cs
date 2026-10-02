@@ -881,6 +881,27 @@ public sealed partial class MainViewModel : ObservableObject
     /// lists); otherwise only the difference is applied, so untouched rows keep their place,
     /// focus and scroll position.
     /// </summary>
+    /// <summary>"Hoje 3 · 7 dias 12 · sequência de 5 dias", above the Logbook.</summary>
+    [ObservableProperty]
+    public partial string LogbookSummary { get; set; } = "";
+
+    /// <summary>The bars for the last days, the oldest first.</summary>
+    public ObservableCollection<DayBar> LogbookBars { get; } = [];
+
+    private void ShowLogbookStats(DateOnly today)
+    {
+        var stats = LogbookStatistics.Compute(Store.Items, today);
+        var streak = stats.Streak switch { 0 => "sem sequência", 1 => "1 dia seguido", _ => $"{stats.Streak} dias seguidos" };
+        LogbookSummary = $"Hoje {stats.Today} · 7 dias {stats.Week} · {streak} · melhor dia {stats.BestDay} · total {stats.Total}";
+        var most = Math.Max(1, stats.Days.Max(d => d.Count));
+        LogbookBars.Clear();
+        foreach (var (day, count) in stats.Days)
+            LogbookBars.Add(new DayBar(
+                Height: count == 0 ? 2 : 4 + 36.0 * count / most,
+                Tip: $"{PtDates.Capitalize(PtDates.Relative(day, today))}: {(count == 1 ? "1 tarefa" : $"{count} tarefas")}",
+                IsToday: day == today));
+    }
+
     /// <summary>Draws the rows again from scratch (the density changed).</summary>
     public void RebuildRows() => Refresh(reset: true);
 
@@ -905,6 +926,8 @@ public sealed partial class MainViewModel : ObservableObject
         ShowProgress();
         Subtasks.Describe(Store.Items);
         ShowEditorSubtasks();
+        if (View == ViewKind.Logbook && !IsSearching)
+            ShowLogbookStats(today);
         if (reset)
             _headers.Clear();
 

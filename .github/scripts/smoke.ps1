@@ -694,6 +694,14 @@ Select-Item (Find-Nav $app 'Próximos')
 if (Find-Row $app 'Regar plantas') { Fail $app 'Reopening the task did not take the next one back.' }
 Assert-Running $app 'while repeating a task'
 
+# 10g2. The Logbook says how much got done: tasks were completed today, so the line says so.
+Select-Item (Find-Nav $app 'Registo')
+Save-Screenshot '15n1-logbook-stats'
+$summary = Find-All $app $Types::Text | Where-Object { $_.Current.Name -like 'Hoje * · 7 dias *' } | Select-Object -First 1
+if (-not $summary) { Fail $app 'The Logbook shows no summary of what got done.' }
+Write-Host "Logbook summary: $($summary.Current.Name)"
+if ($summary.Current.Name -like 'Hoje 0 *') { Fail $app "Tasks were completed today, but the Logbook says '$($summary.Current.Name)'." }
+
 # 10h. "Aparência": compact rows are shown at once and kept in settings.json.
 Invoke-Element $app (Find-Nav $app 'Aparência')
 Start-Sleep -Milliseconds 500

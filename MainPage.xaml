@@ -830,6 +830,36 @@
 
                 <!-- Filters above the list: Logbook date filter and/or tag chips -->
                 <StackPanel Grid.Row="1">
+                    <!-- What got done: a line of numbers and a bar for each of the last days. -->
+                    <StackPanel
+                        Margin="10,0,10,12"
+                        Spacing="6"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.IsLogbookView), Mode=OneWay}">
+                        <TextBlock
+                            FontSize="13"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind ViewModel.LogbookSummary, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.LogbookBars}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DayBar">
+                                    <Border
+                                        Width="14"
+                                        Height="{x:Bind Height}"
+                                        VerticalAlignment="Bottom"
+                                        Background="{x:Bind local:Ui.BarBrush(IsToday)}"
+                                        CornerRadius="3"
+                                        ToolTipService.ToolTip="{x:Bind Tip}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <!-- Logbook day filter: segmented pill capsule + calendar date picker -->
                     <StackPanel
                         Margin="10,0,10,12"
