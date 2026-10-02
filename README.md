@@ -34,7 +34,10 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Arrastar**: arrasta uma tarefa (ou várias escolhidas) para mudar a ordem dentro da secção. Largada no meio de outra tarefa, passa a ser subtarefa dela. Largada num item do menu, vai para lá: Entrada, Hoje, A qualquer altura, Algum dia, uma das tuas listas, ou o Lixo (com "Desfazer"). A ordem fica guardada.
 - **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
-**Ronda 5, repetir e lembretes:**
+**Ronda 5, criador, favoritos, repetir e lembretes:**
+- **Criador** numa janela por cima da lista: o título em cima, e em baixo os botões Quando, Lista, Prazo, Repetir, Lembrete, Etiquetas, Subtarefas e Checklist, que passam para outra linha quando não cabem. Notas, subtarefas e checklists ficam no meio, com scroll quando são muitas. As subtarefas escritas no criador são criadas com a tarefa.
+- **Favoritos**: a estrela na linha ou no painel junta a tarefa à lista **Favoritos**, no topo do menu. Uma favorita não sai sozinha do Lixo.
+- **Registo por dia**: no Registo, "Todos", "Hoje", "Ontem" ou "Outro dia…" mostram só as tarefas concluídas nesse dia.
 - **Repetir**: no criador e no painel, "Repetir" faz uma tarefa voltar todos os dias, semanas, meses ou anos. Ao concluí-la, a próxima aparece logo, para o passo seguinte ao dia em que esta era (ou a seguir a hoje, se não tinha dia), com as subtarefas e as checklists por marcar; o prazo anda o mesmo. As repetições que ficaram para trás são saltadas. Reabrir a concluída tira a próxima, se ainda não fizeste nada nela. A linha mostra o ícone de repetir.
 - **Lembretes**: no criador e no painel, "Lembrete" com dia e hora (só o dia: às 9:00; só a hora: a próxima vez que chegar). Enquanto a app está aberta, à hora certa aparece uma notificação do Windows e uma barra por cima da lista, que fica até a fechares; "Abrir", ou um clique na notificação, abre a tarefa. Um lembrete que passou com a app fechada aparece quando a abres, se foi há menos de 12 horas. A linha mostra um sino. Numa tarefa que se repete, a próxima fica com o lembrete à mesma hora.
 

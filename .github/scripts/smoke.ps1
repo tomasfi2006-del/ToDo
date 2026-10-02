@@ -773,7 +773,7 @@ if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The saved list did not load ba
 Start-Sleep -Seconds 2
 Save-Screenshot '16b-reminder'
 Show-State $app 'reminder'
-if (-not (Find-All $app $Types::Text | Where-Object { $_.Current.Name -eq 'Lembrete' })) { Fail $app 'The reminder that came due did not show.' }
+if (-not (Find-Named $app $Types::Button 'Abrir')) { Fail $app 'The reminder that came due did not show.' }
 Invoke-Button $app 'Abrir'
 $title = Find-Named $app $Types::Edit 'Título'
 if (-not $title -or (Get-Value $title) -ne 'Correr') { Fail $app '"Abrir" did not open the task of the reminder.' }
