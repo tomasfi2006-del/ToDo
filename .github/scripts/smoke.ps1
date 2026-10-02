@@ -505,6 +505,28 @@ Save-Screenshot '15g-tag-renamed'
 Invoke-Button $app 'Fechar'
 Assert-Running $app 'while editing tags'
 
+# 10d. Subtasks: add one from the pane; it sits indented under its parent, and completing the
+# parent completes it.
+Select-Item (Find-Row $app 'Viagem')
+$newSubtask = Find-Named $app $Types::Edit 'Nova subtarefa'
+if (-not $newSubtask) { Fail $app 'No "Nova subtarefa" in the pane.' }
+Set-Value $newSubtask 'Bilhetes'
+$newSubtask.SetFocus()
+Send-Keys $app '{ENTER}'
+Save-Screenshot '15h-subtask-pane'
+Invoke-Button $app 'Fechar'
+Save-Screenshot '15i-subtask-row'
+Show-State $app 'subtask'
+Test-Overlaps $app 'Subtask under its parent'
+$child = Find-Row $app 'Bilhetes'
+if (-not $child) { Fail $app 'The subtask is not in the list.' }
+if ($child.Current.Name -notlike '*subtarefa de Viagem*') { Fail $app "The subtask's row doesn't name its parent: '$($child.Current.Name)'." }
+$parentCheck = Find-Named $app $Types::Button 'Concluir Viagem'
+$childCheck = Find-Named $app $Types::Button 'Concluir Bilhetes'
+if ($childCheck.Current.BoundingRectangle.X -lt $parentCheck.Current.BoundingRectangle.X + 20) { Fail $app 'The subtask is not indented under its parent.' }
+Invoke-Button $app 'Concluir Viagem'
+if (-not (Find-Named $app $Types::Button 'Reabrir Bilhetes')) { Fail $app 'Completing the parent did not complete its subtask.' }
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -544,6 +566,11 @@ if (-not $trip -or (($trip.Checklists | ForEach-Object Title) -join ',') -ne 'Ma
     exit 1
 }
 
+$tickets = $items | Where-Object Title -eq 'Bilhetes'
+if (-not $tickets -or $tickets.ParentId -ne $trip.Id -or -not $tickets.IsDone -or -not $trip.IsDone) {
+    Write-Host '::error::The subtask, or its completion with the parent, was not saved.'
+    exit 1
+}
 $beach = $items | Where-Object Title -eq 'Praia'
 if (-not $beach -or $beach.Tags) {
     Write-Host '::error::The tag taken off with × was saved.'

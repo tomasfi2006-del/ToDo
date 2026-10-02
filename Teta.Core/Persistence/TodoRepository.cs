@@ -89,6 +89,7 @@ public sealed class TodoRepository
         var projects = FromData(data.Projects ?? []);
         var tags = FromData(data.Tags ?? []);
         var items = FromData(data.Items ?? [], projects.Select(p => p.Id).ToHashSet());
+        Subtasks.Repair(items);
         if (data.SchemaVersion > SchemaVersion)
         {
             IsReadOnly = true;
@@ -264,6 +265,7 @@ public sealed class TodoRepository
             IsTrashed = d.IsTrashed,
             TrashedAt = d.IsTrashed ? d.TrashedAt : null,
             ProjectId = project,
+            ParentId = d.ParentId,
         };
         // The single checklist of older files becomes the first one, without a title.
         if (d.Checklist is { Count: > 0 } old)
@@ -301,6 +303,7 @@ public sealed class TodoRepository
         IsTrashed = i.IsTrashed,
         TrashedAt = i.TrashedAt,
         ProjectId = i.ProjectId,
+        ParentId = i.ParentId,
         Checklists = i.Checklists.Count == 0 ? null : i.Checklists.Select(c => new ChecklistData
         {
             Title = c.Title,

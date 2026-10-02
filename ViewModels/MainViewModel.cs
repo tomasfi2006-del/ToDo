@@ -25,7 +25,7 @@ public sealed partial class MainViewModel : ObservableObject
     private static readonly HashSet<string> PlacementProperties =
     [
         nameof(TodoItem.When), nameof(TodoItem.ScheduledDate), nameof(TodoItem.IsEvening),
-        nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt),
+        nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ParentId),
         nameof(TodoItem.ProjectId),
     ];
 
@@ -38,7 +38,7 @@ public sealed partial class MainViewModel : ObservableObject
     private Dictionary<Guid, (int Done, int Total)> _progress = [];
     private DateOnly _today = PtDates.Today();
     private bool _refreshQueued;
-    private TodoItem? _undoItem;
+    private IReadOnlyList<TodoItem> _undoItems = [];
 
     // The tag the list is filtered by, without the '#'.
     private string? _activeTag;
@@ -58,6 +58,11 @@ public sealed partial class MainViewModel : ObservableObject
         Title = Glyph = Subtitle = EmptyTitle = EmptyHint = Notice = NoticeActionLabel = Status = SearchText = "";
         Store.ItemAdded += (_, _) => Refresh(reset: false);
         Store.ItemChanged += OnItemChanged;
+        Editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditorViewModel.Item))
+                ShowEditorSubtasks();
+        };
         Store.ItemsRemoved += (_, _) => Refresh(reset: false);
         Store.SaveStateChanged += (_, _) => DescribeStatus();
         Store.Projects.CollectionChanged += OnProjectsChanged;
@@ -210,23 +215,44 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void CloseEditor() => Editor.Close();
 
-    public void ToggleDone(TodoItem item) => item.SetDone(!item.IsDone, DateTimeOffset.Now);
+    /// <summary>The subtasks of the task in the details pane.</summary>
+    public RowCollection<TodoItem> EditorSubtasks { get; } = [];
 
-    /// <summary>Moves a task to the trash, with a notice that can undo it.</summary>
+    /// <summary>Completes a task (and its open subtasks) or opens it again.</summary>
+    public void ToggleDone(TodoItem item) => Subtasks.SetDone(Store.Items, item, !item.IsDone, DateTimeOffset.Now);
+
+    /// <summary>Moves a task (with its subtasks) to the trash, with a notice that can undo it.</summary>
     public void Trash(TodoItem item)
     {
         if (Editor.Item == item)
             Editor.Close();
-        item.MoveToTrash(DateTimeOffset.Now);
-        _undoItem = item;
-        ShowNotice("Tarefa apagada.", NoticeAction.Undo, View, CurrentProject);
+        _undoItems = Subtasks.Trash(Store.Items, item, DateTimeOffset.Now);
+        var subtasks = _undoItems.Count - 1;
+        ShowNotice(
+            subtasks switch { <= 0 => "Tarefa apagada.", 1 => "Tarefa e a subtarefa dela apagadas.", _ => $"Tarefa e as {subtasks} subtarefas dela apagadas." },
+            NoticeAction.Undo, View, CurrentProject);
+    }
+
+    /// <summary>Adds a subtask to <paramref name="parent"/>, where the parent is.</summary>
+    public void AddSubtask(TodoItem parent, string title)
+    {
+        if (!Store.IsReady || string.IsNullOrWhiteSpace(title) || parent.IsSubtask)
+            return;
+        Store.Add(Subtasks.Create(parent, title, DateTimeOffset.Now));
+    }
+
+    /// <summary>Opens the parent of the subtask in the pane.</summary>
+    public void SelectParent()
+    {
+        if (Editor.Item is { } item && Subtasks.ParentOf(Store.Items, item) is { } parent)
+            Select(parent);
     }
 
     public void Restore(TodoItem item)
     {
         if (Editor.Item == item)
             Editor.Close();
-        item.Restore();
+        Subtasks.Restore(Store.Items, item);
         var target = TaskViews.IsInLogbook(item, _today) ? ViewKind.Logbook : TaskViews.ViewOf(item, _today);
         ShowNotice($"Tarefa restaurada em «{TaskViews.Title(target)}».", NoticeAction.Show, target);
     }
@@ -235,7 +261,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Editor.Item == item)
             Editor.Close();
-        Store.Remove([item]);
+        Store.Remove(Subtasks.WithChildren(Store.Items, item));
     }
 
     public void EmptyTrash()
@@ -251,9 +277,11 @@ public sealed partial class MainViewModel : ObservableObject
         IsNoticeOpen = false;
         if (NoticeAction == NoticeAction.Show)
             return (NoticeView, NoticeProject);
-        if (NoticeAction == NoticeAction.Undo && _undoItem is { IsTrashed: true } item)
-            item.Restore();
-        _undoItem = null;
+        if (NoticeAction == NoticeAction.Undo)
+            foreach (var item in _undoItems)
+                if (item.IsTrashed)
+                    item.Restore();
+        _undoItems = [];
         return null;
     }
 
@@ -502,6 +530,10 @@ public sealed partial class MainViewModel : ObservableObject
         // and the list doesn't need rebuilding.
         if (PlacementProperties.Contains(e.Property))
             QueueRefresh();
+        // A parent's new title reaches the "↳ parent" of its subtasks straight away.
+        else if (e.Property == nameof(TodoItem.Title))
+            foreach (var child in Subtasks.ChildrenOf(Store.Items, e.Item))
+                child.ParentName = e.Item.DisplayTitle;
     }
 
     // The day turned (at midnight, or while the computer slept): labels, sections and pickers move on.
@@ -537,10 +569,13 @@ public sealed partial class MainViewModel : ObservableObject
         TrashCount = Store.Items.Count(i => i.IsTrashed);
         _progress = TaskViews.ListProgress(Store.Items);
         ShowProgress();
+        Subtasks.Describe(Store.Items);
+        ShowEditorSubtasks();
         if (reset)
             _headers.Clear();
 
         IReadOnlyList<TaskSection> sections;
+        HashSet<TodoItem> nested = [];
         if (IsSearching)
         {
             ShowTags([]);
@@ -551,10 +586,11 @@ public sealed partial class MainViewModel : ObservableObject
             var shown = TaskViews.InView(Store.Items, View, today, CurrentProject?.Id);
             // The bar offers every tag in the list, also while one of them filters it.
             ShowTags(View == ViewKind.Trash ? [] : TaskViews.TagsIn(shown));
-            if (_activeTag is { } tag)
-                shown = shown.Where(i => TagText.Has(i.Tags, tag)).ToList();
-            sections = TaskViews.Group(shown, View, today);
+            Func<TodoItem, bool>? keep = _activeTag is { } tag ? i => TagText.Has(i.Tags, tag) : null;
+            (sections, nested) = Subtasks.Arrange(shown, Store.Items, View, today, keep);
         }
+        foreach (var item in Store.Items)
+            item.IsNested = nested.Contains(item);
 
         var rows = new List<object>();
         var count = 0;
@@ -577,6 +613,9 @@ public sealed partial class MainViewModel : ObservableObject
         IsEmpty = count == 0;
         Describe(today, count);
     }
+
+    private void ShowEditorSubtasks() =>
+        EditorSubtasks.Sync(Editor.Item is { IsSubtask: false } item ? Subtasks.ChildrenOf(Store.Items, item).Where(c => !c.IsTrashed).ToList() : []);
 
     // Several changes in one tick refresh once.
     private void QueueRefresh()

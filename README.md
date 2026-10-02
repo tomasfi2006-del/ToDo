@@ -28,6 +28,7 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Várias checklists** por tarefa, cada uma com título ("Mala", "Documentos"). Ficam **abertas na linha** da tarefa, e os itens marcam-se ali mesmo, sem abrir a tarefa. No criador e no painel, "Adicionar checklist" junta outra. As tarefas antigas ficam com a sua checklist, sem título.
 - O cabeçalho fica na mesma posição em todas as listas.
 - **Etiquetas com cor**: aparecem como chips com um ponto colorido, nas linhas, no criador, no painel e na barra de filtro. No criador e no painel, a caixa "Adicionar etiqueta" sugere as que já usas, e o × de cada chip tira-a da tarefa.
+- **Subtarefas**: no painel de uma tarefa, "Adicionar subtarefa" cria tarefas dentro dela. Cada subtarefa tem o seu "Quando", prazo, etiquetas e checklists, e fica na lista da principal. Aparece indentada por baixo da principal em qualquer lista onde esta esteja; noutras listas aparece sozinha com "↳ principal". A principal mostra o progresso ("1/3"). Concluir a principal conclui as subtarefas; apagá-la manda-as também para o Lixo, e restaurar trá-las de volta.
 - **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
 ## Requisitos
@@ -66,6 +67,7 @@ Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais len
 | `Ctrl+N` | Abre o criador (ou volta ao título) |
 | `Enter` no título do criador (ou na caixa das etiquetas, vazia) | Cria a tarefa e deixa o criador aberto para a seguinte |
 | `Enter` na caixa das etiquetas | Junta a etiqueta escrita ou sugerida |
+| `Enter` em "Adicionar subtarefa" | Cria a subtarefa |
 | `Ctrl+Enter` no criador | Cria a tarefa e fecha |
 | `Esc` no criador | Fecha; o rascunho fica guardado até criares ou descartares |
 | `Esc` no painel de detalhes | Fecha o painel |
@@ -112,6 +114,7 @@ A cada push, `.github/workflows/ci.yml`:
    - elimina a lista e confirma que as tarefas foram para o Lixo;
    - cria uma tarefa com duas checklists e marca um item na própria linha;
    - junta e tira uma etiqueta, e muda o nome e a cor de outra em "Etiquetas";
+   - cria uma subtarefa, vê-a indentada e conclui-a com a principal;
    - reinicia e confirma o que ficou guardado, listas incluídas.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.

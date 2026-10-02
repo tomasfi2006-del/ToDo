@@ -1,0 +1,180 @@
+using Teta.Models;
+using Teta.Persistence;
+using Teta.Tasks;
+
+namespace Teta.Tests;
+
+public class SubtaskTests
+{
+    private static readonly DateOnly Today = new(2026, 10, 1);
+    private static readonly DateTimeOffset Now = new(2026, 10, 1, 9, 30, 0, TimeSpan.FromHours(1));
+
+    private static (TodoItem Parent, TodoItem A, TodoItem B) Family(WhenKind when = WhenKind.Today)
+    {
+        var parent = new TodoItem { Title = "Mudança", When = when };
+        return (parent, Subtasks.Create(parent, " Caixas ", Now), Subtasks.Create(parent, "Carrinha", Now));
+    }
+
+    [Fact]
+    public void A_new_subtask_starts_where_its_parent_is()
+    {
+        var list = Guid.NewGuid();
+        var parent = new TodoItem { Title = "p", When = WhenKind.Upcoming, ScheduledDate = Today.AddDays(3), ProjectId = list };
+
+        var child = Subtasks.Create(parent, " filho ", Now);
+
+        Assert.Equal((parent.Id, list, WhenKind.Upcoming, Today.AddDays(3)), (child.ParentId!.Value, child.ProjectId!.Value, child.When, child.ScheduledDate!.Value));
+        Assert.Equal("filho", child.Title);
+        Assert.Equal(Now, child.CreatedAt);
+    }
+
+    [Fact]
+    public void Only_one_level_and_no_loops()
+    {
+        var (parent, a, _) = Family();
+        TodoItem[] items = [parent, a];
+        var other = new TodoItem();
+
+        Assert.True(Subtasks.CanNest(items, other, parent));
+        Assert.False(Subtasks.CanNest(items, parent, parent));
+        Assert.False(Subtasks.CanNest(items, other, a));     // a subtask can't have subtasks
+        Assert.False(Subtasks.CanNest(items, parent, other)); // a task with subtasks can't become one
+    }
+
+    [Fact]
+    public void Completing_the_parent_completes_its_subtasks_but_reopening_leaves_them()
+    {
+        var (parent, a, b) = Family();
+        a.SetDone(true, Now.AddHours(-1));
+        TodoItem[] items = [parent, a, b];
+
+        Subtasks.SetDone(items, parent, true, Now);
+        Assert.True(b.IsDone);
+        Assert.Equal(Now.AddHours(-1), a.CompletedAt); // already done: untouched
+
+        Subtasks.SetDone(items, parent, false, Now);
+        Assert.False(parent.IsDone);
+        Assert.True(b.IsDone);
+    }
+
+    [Fact]
+    public void Trashing_and_restoring_take_the_subtasks_along()
+    {
+        var (parent, a, b) = Family();
+        TodoItem[] items = [parent, a, b];
+
+        Assert.Equal([parent, a, b], Subtasks.Trash(items, parent, Now));
+        Assert.All(items, i => Assert.True(i.IsTrashed));
+
+        Subtasks.Restore(items, parent);
+        Assert.All(items, i => Assert.False(i.IsTrashed));
+
+        Subtasks.Trash(items, parent, Now);
+        Subtasks.Restore(items, a); // a subtask brings its parent back, not its siblings
+        Assert.False(a.IsTrashed);
+        Assert.False(parent.IsTrashed);
+        Assert.True(b.IsTrashed);
+    }
+
+    [Fact]
+    public void Subtasks_follow_their_parent_to_another_list()
+    {
+        var (parent, a, _) = Family(WhenKind.Inbox);
+        var list = Guid.NewGuid();
+        TaskSchedule.AssignProject(parent, list);
+
+        Subtasks.FollowList([parent, a], parent);
+
+        Assert.Equal(list, a.ProjectId);
+        Assert.Equal(WhenKind.Anytime, a.When); // a task in a list isn't in the Inbox
+    }
+
+    [Fact]
+    public void Labels_name_the_parent_and_count_the_subtasks()
+    {
+        var (parent, a, b) = Family();
+        a.SetDone(true, Now);
+        var trashed = Subtasks.Create(parent, "x", Now);
+        trashed.MoveToTrash(Now);
+
+        Subtasks.Describe([parent, a, b, trashed]);
+
+        Assert.Equal("1/2", parent.SubtaskSummary);
+        Assert.True(parent.HasSubtasks);
+        Assert.Equal("Mudança", a.ParentName);
+        Assert.True(a.ShowsParent);
+        a.IsNested = true;
+        Assert.False(a.ShowsParent);
+        Assert.Equal("", a.SubtaskSummary);
+    }
+
+    [Fact]
+    public void Subtasks_sit_under_their_parent_and_come_along_to_its_view()
+    {
+        var (parent, a, b) = Family();
+        b.When = WhenKind.Someday;              // its own "Quando" is elsewhere
+        var other = new TodoItem { Title = "outra", When = WhenKind.Today };
+        TodoItem[] all = [a, other, parent, b];
+
+        var (sections, nested) = Subtasks.Arrange(TaskViews.InView(all, ViewKind.Today, Today), all, ViewKind.Today, Today);
+
+        Assert.Equal([other, parent, a, b], Assert.Single(sections).Items);
+        Assert.Equal([a, b], nested.OrderBy(i => i.Title));
+
+        // In its own view, without its parent, a subtask stands alone.
+        var (someday, alone) = Subtasks.Arrange(TaskViews.InView(all, ViewKind.Someday, Today), all, ViewKind.Someday, Today);
+        Assert.Equal([b], Assert.Single(someday).Items);
+        Assert.Empty(alone);
+    }
+
+    [Fact]
+    public void The_filter_applies_to_subtasks_too()
+    {
+        var (parent, a, b) = Family();
+        parent.Tags = a.Tags = "#casa";
+        TodoItem[] all = [parent, a, b];
+
+        var (sections, _) = Subtasks.Arrange(TaskViews.InView(all, ViewKind.Today, Today), all, ViewKind.Today, Today, i => TagText.Has(i.Tags, "casa"));
+
+        Assert.Equal([parent, a], Assert.Single(sections).Items);
+    }
+
+    [Fact]
+    public void Odd_parents_are_repaired_on_load()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "teta-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var path = Path.Combine(folder, "teta.json");
+            var list = Guid.NewGuid();
+            Guid parent = Guid.NewGuid(), child = Guid.NewGuid(), self = Guid.NewGuid();
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(path, $$"""
+                {"SchemaVersion":1,"Projects":[{"Id":"{{list}}","Name":"Casa"}],"Items":[
+                  {"Id":"{{parent}}","Title":"pai","When":"Anytime","ProjectId":"{{list}}"},
+                  {"Id":"{{child}}","Title":"filho","When":"Inbox","ParentId":"{{parent}}"},
+                  {"Title":"neto","ParentId":"{{child}}"},
+                  {"Id":"{{self}}","Title":"eu","ParentId":"{{self}}"},
+                  {"Title":"órfão","ParentId":"{{Guid.NewGuid()}}"}
+                ]}
+                """);
+
+            var items = new TodoRepository(path).Load().Items;
+
+            Assert.Equal(parent, items[1].ParentId);
+            Assert.Equal(list, items[1].ProjectId);      // takes the parent's list
+            Assert.Equal(WhenKind.Anytime, items[1].When);
+            Assert.Null(items[2].ParentId);              // one level only
+            Assert.Null(items[3].ParentId);
+            Assert.Null(items[4].ParentId);
+
+            var repository = new TodoRepository(path);
+            repository.Save(repository.Snapshot(items, []));
+            Assert.Equal(parent, new TodoRepository(path).Load().Items[1].ParentId);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}

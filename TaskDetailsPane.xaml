@@ -99,6 +99,14 @@
                     Text="{x:Bind ViewModel.Editor.Item.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     TextWrapping="Wrap" />
 
+                <!-- A subtask links back to its parent. -->
+                <HyperlinkButton
+                    Padding="0"
+                    AutomationProperties.Name="Abrir a tarefa principal"
+                    Click="Parent_Click"
+                    Content="{x:Bind local:Ui.ParentLabel(ViewModel.Editor.Item.ParentName), Mode=OneWay}"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}" />
+
                 <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="LISTA" />
                     <DropDownButton AutomationProperties.Name="Lista">
@@ -243,6 +251,63 @@
                         QuerySubmitted="TagBox_QuerySubmitted"
                         TextChanged="TagBox_TextChanged"
                         UpdateTextOnSelect="True" />
+                </StackPanel>
+
+                <!-- Subtasks: tasks of their own, listed here; a subtask has none. -->
+                <StackPanel Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
+                    <TextBlock Style="{StaticResource Caption}" Text="SUBTAREFAS" />
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.EditorSubtasks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="m:TodoItem">
+                                <Grid ColumnSpacing="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox
+                                        MinWidth="0"
+                                        Padding="0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="{x:Bind local:Ui.CheckName(DisplayTitle, IsDone), Mode=OneWay}"
+                                        Click="SubtaskCheck_Click"
+                                        IsChecked="{x:Bind IsDone, Mode=OneWay}" />
+                                    <HyperlinkButton
+                                        Grid.Column="1"
+                                        Padding="4,2"
+                                        AutomationProperties.Name="{x:Bind DisplayTitle, Mode=OneWay}"
+                                        Click="Subtask_Click"
+                                        ToolTipService.ToolTip="Abrir a subtarefa">
+                                        <TextBlock
+                                            Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                                            Text="{x:Bind DisplayTitle, Mode=OneWay}"
+                                            TextDecorations="{x:Bind local:Ui.Strike(IsDone), Mode=OneWay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </HyperlinkButton>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Width="20"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Glyph="&#xE710;" />
+                        <TextBox
+                            x:Name="NewSubtask"
+                            Grid.Column="1"
+                            AutomationProperties.Name="Nova subtarefa"
+                            FontSize="13"
+                            KeyDown="NewSubtask_KeyDown"
+                            MaxLength="500"
+                            PlaceholderText="Adicionar subtarefa (Enter)"
+                            Style="{StaticResource BareTextBox}" />
+                    </Grid>
                 </StackPanel>
 
                 <StackPanel>

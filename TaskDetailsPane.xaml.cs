@@ -200,6 +200,29 @@ public sealed partial class TaskDetailsPane : UserControl
                 return;
     }
 
+    private void Parent_Click(object sender, RoutedEventArgs e) => ViewModel.SelectParent();
+
+    private void Subtask_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TodoItem child)
+            ViewModel.Select(child);
+    }
+
+    private void SubtaskCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TodoItem child)
+            ViewModel.ToggleDone(child);
+    }
+
+    private void NewSubtask_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || Item is not { } item)
+            return;
+        ViewModel.AddSubtask(item, NewSubtask.Text);
+        NewSubtask.Text = "";
+        e.Handled = true;
+    }
+
     private void Trash_Click(object sender, RoutedEventArgs e)
     {
         if (Item is { } item)

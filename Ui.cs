@@ -30,6 +30,14 @@ public static class Ui
 
     public static bool Either(bool a, bool b) => a || b;
 
+    public static bool AnyOf(bool a, bool b, bool c, bool d) => a || b || c || d;
+
+    /// <summary>A row's padding: a subtask under its parent sits further in.</summary>
+    public static Thickness RowPadding(bool nested) => new(nested ? 40 : 10, 9, 10, 9);
+
+    /// <summary>"↳ Mudança", for a subtask away from its parent.</summary>
+    public static string ParentLabel(string name) => "↳ " + name;
+
     // The tag colours: mid tones that read on light and dark backgrounds alike.
     private static readonly Windows.UI.Color[] TagPalette =
     [
@@ -99,6 +107,10 @@ public static class Ui
     public static string Describe(TodoItem item)
     {
         var parts = new List<string> { item.DisplayTitle };
+        if (item.HasParent)
+            parts.Add($"subtarefa de {item.ParentName}");
+        if (item.HasSubtasks)
+            parts.Add($"subtarefas {item.SubtaskSummary}");
         if (item.HasProject)
             parts.Add($"lista {item.ProjectName}");
         if (item.HasDeadline)

@@ -27,7 +27,7 @@ public sealed class TodoStore
         nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.When), nameof(TodoItem.IsEvening),
         nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline), nameof(TodoItem.Tags), nameof(TodoItem.IsDone),
         nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ProjectId),
-        nameof(TodoItem.ChecklistSummary),
+        nameof(TodoItem.ParentId), nameof(TodoItem.ChecklistSummary),
     ];
 
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
@@ -133,6 +133,10 @@ public sealed class TodoStore
         foreach (var item in gone)
             item.PropertyChanged -= OnItemPropertyChanged;
         _items.RemoveAll(gone.Contains);
+        // A subtask whose parent is gone for good becomes a task of its own.
+        var ids = gone.Select(i => i.Id).ToHashSet();
+        foreach (var orphan in _items.Where(i => i.ParentId is { } p && ids.Contains(p)).ToList())
+            orphan.ParentId = null;
         ScheduleSave();
         ItemsRemoved?.Invoke(this, EventArgs.Empty);
     }
@@ -214,7 +218,10 @@ public sealed class TodoStore
         if (sender is not TodoItem item || e.PropertyName is null || !StoredProperties.Contains(e.PropertyName))
             return;
         if (e.PropertyName == nameof(TodoItem.ProjectId))
+        {
             item.ProjectName = NameOf(item.ProjectId);
+            Subtasks.FollowList(_items, item);
+        }
         ScheduleSave();
         ItemChanged?.Invoke(this, new ItemChangedEventArgs(item, e.PropertyName));
     }

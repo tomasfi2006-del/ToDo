@@ -141,7 +141,7 @@
         <!-- A task row: the circle completes it, the rest opens it in the details pane.
              The second line names its list, if it has one. -->
         <DataTemplate x:Key="TaskTemplate" x:DataType="m:TodoItem">
-            <Grid Padding="10,9" ColumnSpacing="12">
+            <Grid Padding="{x:Bind local:Ui.RowPadding(IsNested), Mode=OneWay}" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -176,9 +176,29 @@
                         TextTrimming="CharacterEllipsis" />
                     <StackPanel
                         x:Name="Details"
-                        x:Load="{x:Bind local:Ui.Either(HasDetails, HasProject), Mode=OneWay}"
+                        x:Load="{x:Bind local:Ui.AnyOf(HasDetails, HasProject, HasSubtasks, ShowsParent), Mode=OneWay}"
                         Orientation="Horizontal"
                         Spacing="10">
+                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(ShowsParent), Mode=OneWay}">
+                            <TextBlock
+                                MaxWidth="200"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind local:Ui.ParentLabel(ParentName), Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasSubtasks), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE8FD;" />
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind SubtaskSummary, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
                         <StackPanel
                             Orientation="Horizontal"
                             Spacing="5"
@@ -249,7 +269,7 @@
 
         <!-- The same row in one of the user's lists: instead of the list, it says when (Hoje, a day). -->
         <DataTemplate x:Key="ListTaskTemplate" x:DataType="m:TodoItem">
-            <Grid Padding="10,9" ColumnSpacing="12">
+            <Grid Padding="{x:Bind local:Ui.RowPadding(IsNested), Mode=OneWay}" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -284,9 +304,29 @@
                         TextTrimming="CharacterEllipsis" />
                     <StackPanel
                         x:Name="Details"
-                        x:Load="{x:Bind local:Ui.Either(HasDetails, HasWhenText), Mode=OneWay}"
+                        x:Load="{x:Bind local:Ui.AnyOf(HasDetails, HasWhenText, HasSubtasks, ShowsParent), Mode=OneWay}"
                         Orientation="Horizontal"
                         Spacing="10">
+                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(ShowsParent), Mode=OneWay}">
+                            <TextBlock
+                                MaxWidth="200"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind local:Ui.ParentLabel(ParentName), Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasSubtasks), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE8FD;" />
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind SubtaskSummary, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasWhenText), Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon

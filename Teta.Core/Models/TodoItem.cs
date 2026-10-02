@@ -15,7 +15,7 @@ public partial class TodoItem : ObservableObject
 {
     public TodoItem()
     {
-        Title = Notes = Tags = ProjectName = "";
+        Title = Notes = Tags = ProjectName = ParentName = SubtaskSummary = "";
         Checklists.CollectionChanged += OnChecklistsChanged;
     }
 
@@ -70,6 +70,38 @@ public partial class TodoItem : ObservableObject
     /// <summary>The list it's in, if any. A task in a list is never in the Inbox (see <see cref="Tasks.TaskSchedule.AssignProject"/>).</summary>
     [ObservableProperty]
     public partial Guid? ProjectId { get; set; }
+
+    /// <summary>
+    /// The task this one is a subtask of. One level only: a subtask has no subtasks of its own.
+    /// It keeps its own "Quando", and takes its parent's list.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSubtask))]
+    public partial Guid? ParentId { get; set; }
+
+    public bool IsSubtask => ParentId is not null;
+
+    /// <summary>The parent's title, for "↳ parent" on the row. Kept up to date with the views; not saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasParent), nameof(ShowsParent))]
+    public partial string ParentName { get; set; }
+
+    /// <summary>Done subtasks out of all ("1/3"), or empty without subtasks. Not saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSubtasks))]
+    public partial string SubtaskSummary { get; set; }
+
+    /// <summary>The row sits indented under its parent's row in the list on screen. Not saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsParent))]
+    public partial bool IsNested { get; set; }
+
+    public bool HasParent => ParentName.Length > 0;
+
+    public bool HasSubtasks => SubtaskSummary.Length > 0;
+
+    /// <summary>"↳ parent" goes on the row when it isn't right under its parent already.</summary>
+    public bool ShowsParent => HasParent && !IsNested;
 
     /// <summary>The name of its list, for the row. The store keeps it up to date; it isn't saved.</summary>
     [ObservableProperty]

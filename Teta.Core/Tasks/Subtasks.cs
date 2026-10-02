@@ -1,0 +1,155 @@
+using Teta.Models;
+
+namespace Teta.Tasks;
+
+/// <summary>
+/// Subtasks: tasks that belong to another task (<see cref="TodoItem.ParentId"/>), one level deep.
+/// A subtask has its own "Quando", deadline, tags and checklists, and always its parent's list.
+/// </summary>
+public static class Subtasks
+{
+    public static IEnumerable<TodoItem> ChildrenOf(IEnumerable<TodoItem> items, TodoItem parent) =>
+        items.Where(i => i.ParentId == parent.Id);
+
+    public static TodoItem? ParentOf(IEnumerable<TodoItem> items, TodoItem child) =>
+        child.ParentId is { } id ? items.FirstOrDefault(i => i.Id == id) : null;
+
+    /// <summary>Whether <paramref name="child"/> can become a subtask of <paramref name="parent"/>: one level, no loops.</summary>
+    public static bool CanNest(IEnumerable<TodoItem> items, TodoItem child, TodoItem parent) =>
+        child != parent && parent.ParentId is null && !ChildrenOf(items, child).Any();
+
+    /// <summary>Makes <paramref name="child"/> a subtask of <paramref name="parent"/>, or a task of its own with null. It takes the parent's list.</summary>
+    public static void SetParent(TodoItem child, TodoItem? parent)
+    {
+        child.ParentId = parent?.Id;
+        if (parent is not null)
+            TaskSchedule.AssignProject(child, parent.ProjectId);
+    }
+
+    /// <summary>A new subtask: it starts with its parent's "Quando" and list, so it shows where the parent does.</summary>
+    public static TodoItem Create(TodoItem parent, string title, DateTimeOffset now) => new()
+    {
+        CreatedAt = now,
+        Title = title.Trim(),
+        When = parent.When,
+        IsEvening = parent.IsEvening,
+        ScheduledDate = parent.ScheduledDate,
+        ProjectId = parent.ProjectId,
+        ParentId = parent.Id,
+    };
+
+    /// <summary>Completes a task or opens it again. Completing a task completes its open subtasks; opening it leaves them.</summary>
+    public static void SetDone(IEnumerable<TodoItem> items, TodoItem item, bool done, DateTimeOffset now)
+    {
+        item.SetDone(done, now);
+        if (!done)
+            return;
+        foreach (var child in ChildrenOf(items, item).ToList())
+            if (!child.IsDone && !child.IsTrashed)
+                child.SetDone(true, now);
+    }
+
+    /// <summary>Sends a task and its subtasks to the trash. Returns every task that went.</summary>
+    public static IReadOnlyList<TodoItem> Trash(IEnumerable<TodoItem> items, TodoItem item, DateTimeOffset now)
+    {
+        var trashed = new List<TodoItem>();
+        foreach (var t in ChildrenOf(items, item).Prepend(item).ToList())
+        {
+            if (t.IsTrashed)
+                continue;
+            t.MoveToTrash(now);
+            trashed.Add(t);
+        }
+        return trashed;
+    }
+
+    /// <summary>Brings a task back from the trash with its subtasks; a subtask brings its parent back too.</summary>
+    public static void Restore(IEnumerable<TodoItem> items, TodoItem item)
+    {
+        item.Restore();
+        foreach (var child in ChildrenOf(items, item).ToList())
+            if (child.IsTrashed)
+                child.Restore();
+        if (ParentOf(items, item) is { IsTrashed: true } parent)
+            parent.Restore();
+    }
+
+    /// <summary>A task with its subtasks, for deleting for good.</summary>
+    public static List<TodoItem> WithChildren(IEnumerable<TodoItem> items, TodoItem item) => ChildrenOf(items, item).Prepend(item).ToList();
+
+    /// <summary>The subtasks follow their parent to its list.</summary>
+    public static void FollowList(IEnumerable<TodoItem> items, TodoItem parent)
+    {
+        foreach (var child in ChildrenOf(items, parent).ToList())
+            if (child.ProjectId != parent.ProjectId)
+                TaskSchedule.AssignProject(child, parent.ProjectId);
+    }
+
+    /// <summary>
+    /// Fixes what a file might hold: a parent that doesn't exist, is the task itself or is a
+    /// subtask is dropped, and a subtask takes its parent's list.
+    /// </summary>
+    public static void Repair(IReadOnlyList<TodoItem> items)
+    {
+        var byId = items.ToDictionary(i => i.Id);
+        foreach (var item in items)
+            if (item.ParentId is { } id && (id == item.Id || !byId.TryGetValue(id, out var parent) || parent.ParentId is not null))
+                item.ParentId = null;
+        foreach (var item in items)
+            if (item.ParentId is { } id && byId[id].ProjectId != item.ProjectId)
+                TaskSchedule.AssignProject(item, byId[id].ProjectId);
+    }
+
+    /// <summary>Sets the labels rows show: each subtask's parent, and each parent's progress ("1/3", the trash left out).</summary>
+    public static void Describe(IReadOnlyList<TodoItem> items)
+    {
+        var byId = items.ToDictionary(i => i.Id);
+        var children = items.Where(i => i.ParentId is not null && !i.IsTrashed).ToLookup(i => i.ParentId!.Value);
+        foreach (var item in items)
+        {
+            item.ParentName = item.ParentId is { } p && byId.TryGetValue(p, out var parent) ? parent.DisplayTitle : "";
+            var own = children[item.Id].ToList();
+            item.SubtaskSummary = own.Count == 0 ? "" : $"{own.Count(c => c.IsDone)}/{own.Count}";
+        }
+    }
+
+    /// <summary>
+    /// Arranges the tasks a view shows so each subtask sits right under its parent: open subtasks
+    /// of a parent on screen come along even when their own "Quando" puts them elsewhere (except in
+    /// the Logbook and the Trash, which only show what's there). <paramref name="keep"/> filters the
+    /// result (the tag filter). Returns the sections and which tasks sit under their parent.
+    /// </summary>
+    public static (IReadOnlyList<TaskSection> Sections, HashSet<TodoItem> Nested) Arrange(
+        IReadOnlyList<TodoItem> shown, IEnumerable<TodoItem> all, ViewKind view, DateOnly today, Func<TodoItem, bool>? keep = null)
+    {
+        var list = shown.ToList();
+        var listed = list.ToHashSet();
+        if (view is not (ViewKind.Logbook or ViewKind.Trash))
+        {
+            var parents = list.Where(i => i.ParentId is null).Select(i => i.Id).ToHashSet();
+            foreach (var child in all)
+                if (child.ParentId is { } p && parents.Contains(p) && !listed.Contains(child) && TaskViews.IsInLists(child, today))
+                {
+                    list.Add(child);
+                    listed.Add(child);
+                }
+        }
+        if (keep is not null)
+            list = list.Where(keep).ToList();
+
+        var ids = list.Select(i => i.Id).ToHashSet();
+        var nested = list.Where(i => i.ParentId is { } p && ids.Contains(p)).ToHashSet();
+        var roots = list.Where(i => !nested.Contains(i)).ToList();
+        var under = nested.ToLookup(i => i.ParentId!.Value);
+        // Subtasks keep the order they were in (creation order).
+        var order = list.Select((item, index) => (item, index)).ToDictionary(p => p.item, p => p.index);
+
+        var sections = TaskViews.Group(roots, view, today)
+            .Select(s => s with
+            {
+                Items = s.Items.SelectMany(i => under[i.Id].OrderBy(c => order[c]).Prepend(i)).ToList(),
+            })
+            .ToList();
+        return (sections, nested);
+    }
+}
