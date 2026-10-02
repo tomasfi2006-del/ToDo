@@ -19,9 +19,18 @@ public static class Ui
 
     public static Visibility VisibleIfPositive(int count) => Visible(count > 0);
 
+    public static bool IsPositive(int count) => count > 0;
+
     public static TextDecorations Strike(bool done) => done ? TextDecorations.Strikethrough : TextDecorations.None;
 
     public static double Dim(bool done) => done ? 0.45 : 1.0;
+
+    public static bool Not(bool value) => !value;
+
+    /// <summary>What the round button of a task says to a screen reader.</summary>
+    public static string CheckName(string title, bool done) => done ? $"Reabrir {title}" : $"Concluir {title}";
+
+    public static string CheckTip(bool done) => done ? "Reabrir" : "Concluir";
 
     /// <summary>What a screen reader says for a task row.</summary>
     public static string Describe(TodoItem item)

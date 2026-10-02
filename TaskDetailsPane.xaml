@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Teta.TaskDetailsPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Teta"
+    xmlns:m="using:Teta.Models"
+    KeyDown="Pane_KeyDown">
+
+    <UserControl.Resources>
+        <!-- Borderless fields, as in the composer; focus shows as an accent underline. -->
+        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+    </UserControl.Resources>
+
+    <Grid
+        Background="{ThemeResource LayerFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+        BorderThickness="1,0,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Padding="20,12,12,4">
+            <TextBlock
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                Text="{x:Bind ViewModel.Editor.CreatedText, Mode=OneWay}" />
+            <Button
+                HorizontalAlignment="Right"
+                AutomationProperties.Name="Fechar"
+                Click="Close_Click"
+                Style="{StaticResource GhostButton}"
+                ToolTipService.ToolTip="Fechar (Esc)">
+                <FontIcon FontSize="12" Glyph="&#xE711;" />
+            </Button>
+        </Grid>
+
+        <!-- Scrolls on its own, so a long checklist never pushes anything out of reach. -->
+        <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="20,4,20,20" Spacing="16">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                        Margin="0,7,0,0"
+                        VerticalAlignment="Top"
+                        AutomationProperties.Name="{x:Bind local:Ui.CheckName(ViewModel.Editor.Item.DisplayTitle, ViewModel.Editor.Item.IsDone), Mode=OneWay}"
+                        Click="Check_Click"
+                        IsEnabled="{x:Bind local:Ui.Not(ViewModel.Editor.IsTrashed), Mode=OneWay}"
+                        Style="{StaticResource CheckButton}"
+                        ToolTipService.ToolTip="{x:Bind local:Ui.CheckTip(ViewModel.Editor.Item.IsDone), Mode=OneWay}">
+                        <Grid Width="18" Height="18">
+                            <Ellipse Style="{StaticResource CheckCircle}" Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsDone), Mode=OneWay}" />
+                            <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.Item.IsDone), Mode=OneWay}" />
+                            <FontIcon
+                                FontSize="10"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                Glyph="&#xE73E;"
+                                Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.Item.IsDone), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                    <TextBox
+                        x:Name="TitleBox"
+                        Grid.Column="1"
+                        AutomationProperties.Name="Título"
+                        FontSize="18"
+                        FontWeight="SemiBold"
+                        KeyDown="Title_KeyDown"
+                        MaxLength="500"
+                        PlaceholderText="Sem título"
+                        Style="{StaticResource BareTextBox}"
+                        Text="{x:Bind ViewModel.Editor.Item.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextWrapping="Wrap" />
+                </Grid>
+
+                <TextBox
+                    x:Name="NotesBox"
+                    MinHeight="60"
+                    AcceptsReturn="True"
+                    AutomationProperties.Name="Notas"
+                    FontSize="13"
+                    MaxLength="10000"
+                    PlaceholderText="Notas"
+                    Style="{StaticResource BareTextBox}"
+                    Text="{x:Bind ViewModel.Editor.Item.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap" />
+
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="QUANDO" />
+                    <VariableSizedWrapGrid
+                        x:Name="WhenChips"
+                        ItemHeight="38"
+                        ItemWidth="160"
+                        Orientation="Horizontal"
+                        TabFocusNavigation="Once"
+                        XYFocusKeyboardNavigation="Enabled">
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Inbox">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE715;" />
+                                <TextBlock Text="Entrada" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Today">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE735;" />
+                                <TextBlock Text="Hoje" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Evening">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE708;" />
+                                <TextBlock Text="Esta noite" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Tomorrow">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE787;" />
+                                <TextBlock Text="Amanhã" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Date">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE8BF;" />
+                                <TextBlock Text="Escolher dia" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Anytime">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE81E;" />
+                                <TextBlock Text="A qualquer altura" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Someday">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE7B8;" />
+                                <TextBlock Text="Algum dia" />
+                            </StackPanel>
+                        </RadioButton>
+                    </VariableSizedWrapGrid>
+                    <CalendarDatePicker
+                        x:Name="DatePicker"
+                        Margin="0,2,0,0"
+                        x:Load="{x:Bind ViewModel.Editor.IsDateChoice, Mode=OneWay}"
+                        AutomationProperties.Name="Dia"
+                        Date="{x:Bind ViewModel.Editor.DateValue, Mode=TwoWay}"
+                        FirstDayOfWeek="Monday"
+                        MinDate="{x:Bind ViewModel.Editor.MinDate, Mode=OneWay}"
+                        PlaceholderText="Escolhe o dia" />
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="PRAZO" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <CalendarDatePicker
+                            AutomationProperties.Name="Prazo"
+                            Date="{x:Bind ViewModel.Editor.DeadlineValue, Mode=TwoWay}"
+                            FirstDayOfWeek="Monday"
+                            MinDate="{x:Bind ViewModel.Editor.DeadlineMinDate, Mode=OneWay}"
+                            PlaceholderText="Sem prazo" />
+                        <Button
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Tirar o prazo"
+                            Click="ClearDeadline_Click"
+                            Style="{StaticResource GhostButton}"
+                            ToolTipService.ToolTip="Tirar o prazo"
+                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasDeadline), Mode=OneWay}">
+                            <FontIcon FontSize="10" Glyph="&#xE711;" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
+                    <TextBox
+                        AutomationProperties.Name="Etiquetas"
+                        FontSize="13"
+                        LostFocus="Tags_LostFocus"
+                        MaxLength="400"
+                        PlaceholderText="#casa  #trabalho"
+                        Style="{StaticResource BareTextBox}"
+                        Text="{x:Bind ViewModel.Editor.Item.Tags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="CHECKLIST" />
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Editor.Item.Checklist, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="m:ChecklistItem">
+                                <Grid ColumnSpacing="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox
+                                        MinWidth="0"
+                                        Padding="0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="{x:Bind Text, Mode=OneWay}"
+                                        IsChecked="{x:Bind IsDone, Mode=TwoWay}" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        AutomationProperties.Name="Item da checklist"
+                                        FontSize="13"
+                                        KeyDown="ChecklistItem_KeyDown"
+                                        MaxLength="300"
+                                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                                        Style="{StaticResource BareTextBox}"
+                                        Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button
+                                        Grid.Column="2"
+                                        AutomationProperties.Name="Remover item"
+                                        Click="RemoveChecklistItem_Click"
+                                        Style="{StaticResource GhostButton}"
+                                        ToolTipService.ToolTip="Remover item">
+                                        <FontIcon FontSize="10" Glyph="&#xE711;" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Width="20"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Glyph="&#xE710;" />
+                        <TextBox
+                            x:Name="NewChecklistItem"
+                            Grid.Column="1"
+                            AutomationProperties.Name="Novo item da checklist"
+                            FontSize="13"
+                            KeyDown="NewChecklistItem_KeyDown"
+                            MaxLength="300"
+                            PlaceholderText="Adicionar item (Enter)"
+                            Style="{StaticResource BareTextBox}" />
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid
+            Grid.Row="2"
+            Padding="16,10"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0">
+            <Button
+                AutomationProperties.Name="Apagar"
+                Click="Trash_Click"
+                Style="{StaticResource GhostButton}"
+                ToolTipService.ToolTip="Mover para o lixo"
+                Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.IsTrashed), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="13" Glyph="&#xE74D;" />
+                    <TextBlock Text="Apagar" />
+                </StackPanel>
+            </Button>
+            <StackPanel
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.IsTrashed), Mode=OneWay}">
+                <Button Click="Restore_Click" Content="Restaurar" />
+                <Button Click="DeleteForever_Click" Content="Apagar de vez" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

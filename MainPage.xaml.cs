@@ -16,8 +16,13 @@ namespace Teta;
 
 public sealed partial class MainPage : Page
 {
+    // Below this content width the details pane takes the list's place instead of sitting beside it.
+    private const double SideBySideWidth = 860;
+    private const double PaneWidth = 380;
+
     private readonly DispatcherQueueTimer _noticeTimer;
     private readonly DispatcherQueueTimer _warmUpTimer;
+    private TaskDetailsPane? _details;
 
     public MainViewModel ViewModel { get; } = new(App.Store);
 
@@ -35,7 +40,11 @@ public sealed partial class MainPage : Page
         _warmUpTimer = DispatcherQueue.CreateTimer();
         _warmUpTimer.Interval = TimeSpan.FromMilliseconds(250);
         _warmUpTimer.IsRepeating = false;
-        _warmUpTimer.Tick += (_, _) => LoadComposer();
+        _warmUpTimer.Tick += (_, _) =>
+        {
+            LoadComposer();
+            EnsureDetails();
+        };
         Loaded += (_, _) =>
         {
             ApplyViewState();
@@ -57,6 +66,12 @@ public sealed partial class MainPage : Page
             if (e.PropertyName == nameof(TaskDraft.When))
                 SyncWhenChips();
         };
+        ViewModel.Editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditorViewModel.IsOpen))
+                OnEditorOpenChanged();
+        };
+        ContentRoot.SizeChanged += (_, _) => ArrangePanes();
 
         Nav.SelectedItem = TodayItem;
     }
@@ -85,6 +100,81 @@ public sealed partial class MainPage : Page
             GroupHeader header => header.Title,
             _ => "",
         });
+    }
+
+    private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        switch (TaskList.SelectedItem)
+        {
+            case TodoItem item:
+                EnsureDetails();
+                ViewModel.Select(item);
+                break;
+            case GroupHeader:
+                TaskList.SelectedItem = null;
+                break;
+        }
+        // A row that leaves the list (moved elsewhere) loses its selection, but the pane stays on it.
+    }
+
+    private void OnEditorOpenChanged()
+    {
+        var hadFocus = _details is not null && Contains(_details, FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
+        ArrangePanes();
+        if (ViewModel.Editor.IsOpen)
+            return;
+        TaskList.SelectedItem = null;
+        // Closing the pane from inside it (Esc, ✕, Apagar) shouldn't leave the focus nowhere.
+        if (hadFocus)
+            NewTaskButton.Focus(FocusState.Programmatic);
+    }
+
+    private static bool Contains(DependencyObject container, DependencyObject? element)
+    {
+        for (; element is not null; element = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element))
+            if (ReferenceEquals(element, container))
+                return true;
+        return false;
+    }
+
+    private TaskDetailsPane EnsureDetails()
+    {
+        if (_details is null)
+        {
+            _details = new TaskDetailsPane(ViewModel) { Visibility = Visibility.Collapsed };
+            ContentRoot.Children.Add(_details);
+            ArrangePanes();
+        }
+        return _details;
+    }
+
+    // Side by side when there's room; otherwise the pane takes the list's place, so they never overlap.
+    private void ArrangePanes()
+    {
+        var open = ViewModel.Editor.IsOpen && _details is not null;
+        var narrow = ContentRoot.ActualWidth < SideBySideWidth;
+        if (_details is not null)
+        {
+            _details.Visibility = Ui.Visible(open);
+            Grid.SetColumn(_details, narrow ? 0 : 1);
+            Grid.SetColumnSpan(_details, narrow ? 2 : 1);
+            _details.Width = narrow ? double.NaN : PaneWidth;
+        }
+        ListArea.Visibility = Ui.Visible(!(open && narrow));
+    }
+
+    private void Check_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TodoItem item)
+            ViewModel.ToggleDone(item);
+    }
+
+    private async void EmptyTrash_Click(object sender, RoutedEventArgs e)
+    {
+        var count = ViewModel.TrashCount;
+        var what = count == 1 ? "A tarefa no lixo vai ser apagada" : $"As {count} tarefas no lixo vão ser apagadas";
+        if (await Dialogs.ConfirmAsync(XamlRoot, "Esvaziar o lixo?", $"{what} e não podem ser recuperadas.", "Esvaziar"))
+            ViewModel.EmptyTrash();
     }
 
     private void NewTask_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -240,8 +330,9 @@ public sealed partial class MainPage : Page
 
     private void NoticeAction_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.IsNoticeOpen = false;
-        var tag = ViewModel.NoticeView.ToString();
+        if (ViewModel.RunNoticeAction() is not { } view)
+            return;
+        var tag = view.ToString();
         if (Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item)
             Nav.SelectedItem = item;
     }

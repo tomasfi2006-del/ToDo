@@ -192,6 +192,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void OpenComposer()
     {
+        // One thing at a time: in a narrow window the pane would hide the composer.
+        Editor.Close();
         // An untouched draft follows the list on screen; a started one keeps its choice.
         if (!Composer.Draft.IsDirty)
             Composer.Draft.When = TaskDraft.DefaultFor(View);
