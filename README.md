@@ -15,7 +15,14 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Apagar** manda a tarefa para o **Lixo**, com "Desfazer" no aviso. No Lixo dá para **restaurar**, **apagar de vez** ou **esvaziar** tudo (com confirmação).
 - **Virar o dia**: à meia-noite, ou ao acordar o PC, o Hoje, as contagens, "Hoje/Amanhã" e os prazos atualizam-se sem reiniciar.
 
-Listas próprias e pesquisa vêm nas próximas rondas. Por agora esses controlos aparecem desativados.
+**Ronda 3, listas, pesquisa e etiquetas:**
+- **Listas próprias**, como "Casa" ou "Trabalho". Cria-as com **Nova lista**, no fundo do menu. Aparecem no menu com o progresso (2/5).
+  - Clique direito numa lista, ou o botão **⋯** no cabeçalho, para **mudar o nome** ou **eliminar** a lista. Ao eliminar, com confirmação, as tarefas dela vão para o Lixo, sem a lista.
+  - Uma tarefa de uma lista aparece **nos dois sítios**: na lista e em Hoje, Próximos, etc., conforme o "Quando", com o nome da lista na linha. Na vista da lista, a linha diz quando: Hoje, Esta noite ou o dia.
+  - Uma tarefa com lista nunca fica na Entrada. Escolher uma lista passa-a para "A qualquer altura"; escolher "Entrada" tira-lhe a lista.
+  - O criador e o painel têm o campo **Lista**. O criador, aberto numa lista, já vem com ela.
+- **Pesquisa** na barra de título (`Ctrl+F`). Procura no título, nas notas, na checklist, nas etiquetas e no nome da lista, sem ligar a acentos nem a maiúsculas ("loiça" encontra "loica"). Com várias palavras, têm de aparecer todas; `#casa` procura essa etiqueta. Entra o Registo e fica de fora o Lixo.
+- **Filtro por etiqueta**: por cima de cada lista há uma barra com as etiquetas que lá existem. Um clique mostra só as tarefas com essa etiqueta; outro clique mostra todas.
 
 ## Requisitos
 
@@ -46,16 +53,19 @@ Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais len
 | `Esc` no painel de detalhes | Fecha o painel |
 | `Enter` no título do painel | Passa para as notas |
 | `Enter` num item da checklist | Vai para a linha de adicionar outro item |
+| `Ctrl+F` | Vai para a pesquisa |
+| `Esc` na pesquisa | Limpa a pesquisa e volta à lista |
+| `Enter` no nome de uma lista nova | Cria a lista |
 
 ## Estrutura
 
 | Pasta | O quê |
 |---|---|
-| `Teta.Core/` | Tudo o que não depende do WinUI: modelos (`TodoItem`, `PtDates`, `TagText`), o rascunho do criador (`TaskDraft`), que tarefas cada lista mostra (`TaskViews`), as linhas da lista (`RowCollection`) e o ficheiro de dados (`TodoRepository`). Compila e é testado em qualquer sistema. |
+| `Teta.Core/` | Tudo o que não depende do WinUI: modelos (`TodoItem`, `Project`, `PtDates`, `TagText`, `TextFold`), o rascunho do criador (`TaskDraft`), que tarefas cada lista mostra (`TaskViews`), a pesquisa (`TaskSearch`), as regras das listas (`ListNames`, `ProjectOps`), as linhas da lista (`RowCollection`) e o ficheiro de dados (`TodoRepository`). Compila e é testado em qualquer sistema. |
 | `Teta.Tests/` | Testes xUnit do núcleo. |
-| `Services/TodoStore.cs` | Tem as tarefas em memória: lê o ficheiro em background no arranque e grava com debounce, fora da thread de UI. |
-| `ViewModels/` | Estado da página (`MainViewModel`), do criador (`ComposerViewModel`) e do painel de detalhes (`EditorViewModel`). |
-| `MainPage.xaml`, `TaskDetailsPane.xaml`, `MainWindow.xaml` | Interface: a página com as listas e o criador, e o painel de detalhes. |
+| `Services/TodoStore.cs` | Tem as tarefas e as listas em memória: lê o ficheiro em background no arranque e grava com debounce, fora da thread de UI. |
+| `ViewModels/` | Estado da página (`MainViewModel`: lista no ecrã, pesquisa, etiquetas), das listas no menu (`ListEntry`), do criador (`ComposerViewModel`) e do painel de detalhes (`EditorViewModel`). |
+| `MainPage.xaml`, `MainPage.Lists.cs`, `TaskDetailsPane.xaml`, `MainWindow.xaml` | Interface: a página com as listas e o criador, as listas no menu e os diálogos delas, o painel de detalhes, e a janela com a pesquisa. |
 | `App.xaml`, `Styles.xaml` | Cores das listas para claro, escuro e alto contraste, e os estilos partilhados. |
 
 ```powershell
@@ -67,7 +77,7 @@ dotnet test Teta.Tests
 - Instalada (MSIX): na pasta de dados da app, `ApplicationData.LocalFolder`.
 - Sem pacote: `%LOCALAPPDATA%\Teta`.
 
-O ficheiro é `teta.json`. A escrita é atómica: primeiro vai para um `.tmp` e depois troca. Se o ficheiro estiver danificado, é copiado para `teta.corrupt-<data>.json` antes de se começar de novo. Se não puder ser lido, ou tiver sido escrito por uma versão mais recente, a app não grava por cima. Uma exceção não tratada fica registada em `crash.log`, na mesma pasta.
+O ficheiro é `teta.json`, com as tarefas e as listas. A escrita é atómica: primeiro vai para um `.tmp` e depois troca. Se o ficheiro estiver danificado, é copiado para `teta.corrupt-<data>.json` antes de se começar de novo. Se não puder ser lido, ou tiver sido escrito por uma versão mais recente, a app não grava por cima. Uma exceção não tratada fica registada em `crash.log`, na mesma pasta.
 
 ## Integração contínua
 
@@ -79,7 +89,9 @@ A cada push, `.github/workflows/ci.yml`:
    - abre a app e cria uma tarefa com o teclado;
    - abre-a no painel, muda-lhe o nome e conclui-a;
    - apaga outra e confirma que está no Lixo;
-   - reinicia e confirma o que ficou guardado.
+   - cria a lista "Casa" com duas tarefas, filtra pela etiqueta `#casa` e procura "loiça";
+   - elimina a lista e confirma que as tarefas foram para o Lixo;
+   - reinicia e confirma o que ficou guardado, listas incluídas.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.
 

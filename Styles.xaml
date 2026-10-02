@@ -114,6 +114,13 @@
         </Setter>
     </Style>
 
+    <!-- Why something typed can't be used, under the field. -->
+    <Style x:Key="ErrorText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <!-- A tag in the bar above a list: click to show only its tasks, again to show all. -->
     <Style x:Key="TagChip" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
         <Setter Property="Padding" Value="10,3,10,4" />

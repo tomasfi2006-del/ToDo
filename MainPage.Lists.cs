@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Teta.Models;
 using Teta.Tasks;
 using Teta.ViewModels;
@@ -147,9 +146,7 @@ public sealed partial class MainPage
         AutomationProperties.SetName(box, "Nome da lista");
         var error = new TextBlock
         {
-            FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
-            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["ErrorText"],
             Visibility = Visibility.Collapsed,
         };
         var dialog = new ContentDialog

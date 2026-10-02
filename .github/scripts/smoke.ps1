@@ -1,9 +1,10 @@
 #Requires -Version 7
 <#
   Starts the unpackaged app, creates a task with the keyboard, opens it in the details pane,
-  renames and completes it, deletes another one into the trash, restarts the app and checks
-  the data file and that the tasks load back. Along the way it prints what UI Automation sees (fields,
-  rows, buttons and where they are), fails if rows overlap the composer or each other,
+  renames and completes it, deletes another one into the trash, makes a list with two tasks,
+  filters it by tag, searches, deletes the list, restarts the app and checks the data file
+  and that the tasks and lists load back. Along the way it prints what UI Automation sees
+  (fields, rows, buttons and where they are), fails if rows overlap the composer or each other,
   and takes screenshots. Fails if the app crashes.
 #>
 param(
@@ -13,7 +14,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace Smoke -Name Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+Add-Type -Namespace Smoke -Name Win32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+'@
 $UIA = [System.Windows.Automation.AutomationElement]
 $Types = [System.Windows.Automation.ControlType]
 
@@ -155,6 +160,77 @@ function Invoke-Button([System.Diagnostics.Process] $p, [string] $name) {
     Start-Sleep -Milliseconds 800
 }
 
+function Set-Value($element, [string] $value) {
+    $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
+    Start-Sleep -Milliseconds 500
+}
+
+# Side menu entries are list items too.
+function Find-Nav([System.Diagnostics.Process] $p, [string] $name) {
+    Find-All $p $Types::ListItem | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+}
+
+# The search box's text field, inside the title bar's AutoSuggestBox.
+function Find-SearchBox([System.Diagnostics.Process] $p) {
+    Find-All $p $Types::Edit |
+        Where-Object { $_.Current.Name -like 'Pesquis*' -or $_.Current.AutomationId -eq 'TextBox' } |
+        Select-Object -First 1
+}
+
+# Invokes an element, or clicks the middle of it if it can't be invoked.
+function Invoke-Element([System.Diagnostics.Process] $p, $element) {
+    try {
+        $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    }
+    catch {
+        Write-Host "  (clicking '$($element.Current.Name)': it can't be invoked)"
+        $r = $element.Current.BoundingRectangle
+        [void] [Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
+        [void] [Smoke.Win32]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+        [Smoke.Win32]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+        [Smoke.Win32]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+    }
+    Start-Sleep -Milliseconds 800
+}
+
+# A menu can open in a window of its own, so look on the whole desktop if it isn't in the app's.
+function Invoke-MenuItem([System.Diagnostics.Process] $p, [string] $name) {
+    $item = Find-Named $p $Types::MenuItem $name
+    if (-not $item) {
+        $condition = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $Types::MenuItem),
+            [System.Windows.Automation.PropertyCondition]::new($UIA::NameProperty, $name))
+        $item = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    if (-not $item) { Fail $p "No menu item '$name'." }
+    Invoke-Element $p $item
+}
+
+# Makes a list through "Nova lista" and its dialog.
+function New-List([System.Diagnostics.Process] $p, [string] $name) {
+    $newList = Find-Nav $p 'Nova lista'
+    if (-not $newList) { Fail $p 'No "Nova lista" in the menu.' }
+    Invoke-Element $p $newList
+    Start-Sleep -Milliseconds 500
+    $box = Find-Named $p $Types::Edit 'Nome da lista'
+    if (-not $box) { Fail $p 'The "Nova lista" dialog did not open.' }
+    Set-Value $box $name
+    Save-Screenshot "list-dialog-$name"
+    Invoke-Button $p 'Criar'
+    if (-not (Find-Nav $p $name)) { Fail $p "The list '$name' is not in the menu." }
+}
+
+# Creates a task through the composer's fields and its button.
+function New-Task([System.Diagnostics.Process] $p, [string] $title, [string] $tags = '') {
+    Invoke-Button $p 'Nova tarefa'
+    $box = Find-Named $p $Types::Edit 'Título da tarefa'
+    if (-not $box) { Fail $p 'The composer did not open.' }
+    Set-Value $box $title
+    if ($tags) { Set-Value (Find-Named $p $Types::Edit 'Etiquetas') $tags }
+    Invoke-Button $p 'Criar tarefa'
+    if (-not (Find-Row $p $title)) { Fail $p "The task '$title' is not in the list." }
+}
+
 function Fail([System.Diagnostics.Process] $p, [string] $message) {
     Write-Host "::error::$message"
     Show-State $p 'at the failure'
@@ -269,7 +345,70 @@ Test-Overlaps $app 'Trash'
 if (-not (Find-Row $app 'Apagar isto')) { Fail $app 'The deleted task is not in the trash.' }
 Assert-Running $app 'while editing and deleting'
 
-# 5. Close it and check what reached the data file.
+# 5. Make the list "Casa": it opens, and tasks made there go in it.
+New-List $app 'Casa'
+Save-Screenshot '09-list'
+Show-State $app 'list Casa'
+if (-not (Find-Named $app $Types::Button 'Ações da lista')) { Fail $app 'The new list did not open.' }
+New-Task $app 'Lavar loica' '#casa'
+New-Task $app 'Regar'
+Save-Screenshot '10-list-tasks'
+Show-State $app 'two tasks in Casa'
+Test-Overlaps $app 'List with tasks and tags'
+
+# 6. The tag bar: #casa leaves only the task with it; picking it again shows both.
+$chip = Find-Named $app $Types::Button '#casa'
+if (-not $chip) { Fail $app 'No #casa in the tag bar.' }
+$chip.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+Start-Sleep -Milliseconds 800
+Save-Screenshot '11-tag-filter'
+Show-State $app 'filtered by #casa'
+if (-not (Find-Row $app 'Lavar loica') -or (Find-Row $app 'Regar')) { Fail $app 'The #casa filter did not leave only "Lavar loica".' }
+(Find-Named $app $Types::Button '#casa').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+Start-Sleep -Milliseconds 800
+if (-not (Find-Row $app 'Regar')) { Fail $app 'Picking #casa again did not show every task.' }
+
+# 7. A task in a list also shows in its "Quando" list, naming the list.
+Select-Item (Find-Nav $app 'A qualquer altura')
+Save-Screenshot '12-anytime'
+Show-State $app 'A qualquer altura'
+$row = Find-Row $app 'Lavar loica'
+if (-not $row) { Fail $app 'The list''s task is not in "A qualquer altura".' }
+if ($row.Current.Name -notlike '*lista Casa*') { Fail $app "The row doesn't name its list: '$($row.Current.Name)'." }
+
+# 8. Search, with an accent the task doesn't have.
+$search = Find-SearchBox $app
+if (-not $search) { Fail $app 'No search box.' }
+Set-Value $search 'loiça'
+Start-Sleep -Milliseconds 800
+Save-Screenshot '13-search'
+Show-State $app 'search for loiça'
+Test-Overlaps $app 'Search results'
+if (-not (Find-Named $app $Types::Text 'Pesquisa')) { Fail $app 'The search results did not show.' }
+if (-not (Find-Row $app 'Lavar loica')) { Fail $app 'Searching "loiça" did not find "Lavar loica".' }
+if (Find-Row $app 'Regar') { Fail $app 'The search found a task without the word.' }
+Set-Value $search ''
+Start-Sleep -Milliseconds 500
+
+# 9. Delete the list: after confirming, its tasks are in the trash and the list is gone.
+Select-Item (Find-Nav $app 'Casa')
+Invoke-Button $app 'Ações da lista'
+Invoke-MenuItem $app 'Eliminar lista'
+Save-Screenshot '14-delete-list'
+Show-State $app 'confirm delete'
+Invoke-Button $app 'Eliminar'
+Save-Screenshot '15-list-deleted'
+Show-State $app 'list deleted'
+if (Find-Nav $app 'Casa') { Fail $app 'The deleted list is still in the menu.' }
+Select-Item (Find-Nav $app 'Lixo')
+Show-State $app 'trash after deleting the list'
+if (-not (Find-Row $app 'Lavar loica') -or -not (Find-Row $app 'Regar')) { Fail $app 'The list''s tasks are not in the trash.' }
+
+# 10. One more list, to see it come back after a restart.
+New-List $app 'Trabalho'
+Assert-Running $app 'while working with lists'
+
+# 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
     Write-Host "::error::No data file at $dataFile."
@@ -288,12 +427,23 @@ if (-not $trashed -or -not $trashed.IsTrashed -or -not $trashed.TrashedAt) {
     Write-Host '::error::The deleted task was not saved in the trash.'
     exit 1
 }
+$lists = @(($json | ConvertFrom-Json).Projects)
+if ((($lists | ForEach-Object Name) -join ',') -ne 'Trabalho') {
+    Write-Host "::error::Expected only the list 'Trabalho' in the file, found '$(($lists | ForEach-Object Name) -join ',')'."
+    exit 1
+}
+$washing = $items | Where-Object Title -eq 'Lavar loica'
+if (-not $washing -or -not $washing.IsTrashed -or $washing.ProjectId -or $washing.Tags -ne '#casa') {
+    Write-Host '::error::The deleted list''s task was not saved in the trash, without its list.'
+    exit 1
+}
 
-# 6. Start again: the completed task loads back, still in Today until the day ends.
+# 12. Start again: the completed task loads back, still in Today until the day ends, and so does the list.
 $app = Start-App
-Save-Screenshot '09-relaunch'
+Save-Screenshot '16-relaunch'
 Show-State $app 'relaunched'
 if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back.' }
+if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The saved list did not load back.' }
 Stop-App $app
 
 if ($script:overlaps -gt 0) {
