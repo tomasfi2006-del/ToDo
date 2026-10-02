@@ -34,8 +34,9 @@ public partial class App : Application
     }
 
     // Always %LOCALAPPDATA%\Teta, packaged or not: it survives updates and reinstalls (a package's
-    // own folder goes with the package). Data an earlier packaged build kept in its own folder is
-    // copied over the first time, if there is nothing here yet.
+    // own folder goes with the package; the manifest turns off the package's private copy of
+    // AppData). Data an earlier packaged build kept in its own folder, or in that private copy,
+    // is copied over the first time, if there is nothing here yet.
     private static string FindDataFolder()
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Teta");
@@ -44,8 +45,16 @@ public partial class App : Application
             var target = Path.Combine(folder, "teta.json");
             if (!File.Exists(target))
             {
-                var old = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "teta.json");
-                if (File.Exists(old))
+                var data = Windows.Storage.ApplicationData.Current;
+                var old = new[]
+                    {
+                        Path.Combine(data.LocalFolder.Path, "teta.json"),
+                        Path.Combine(data.LocalCacheFolder.Path, "Local", "Teta", "teta.json"),
+                    }
+                    .Where(File.Exists)
+                    .OrderByDescending(path => File.GetLastWriteTimeUtc(path))
+                    .FirstOrDefault();
+                if (old is not null)
                 {
                     Directory.CreateDirectory(folder);
                     File.Copy(old, target);
