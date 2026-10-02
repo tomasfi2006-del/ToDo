@@ -10,25 +10,49 @@ using Teta.Tasks;
 
 namespace Teta.ViewModels;
 
-/// <summary>State behind the main page: the current list, its rows, and the task composer.</summary>
+/// <summary>What the button on the notice does.</summary>
+public enum NoticeAction { Show, Undo }
+
+/// <summary>State behind the main page: the current list, its rows, the composer and the details pane.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
+    // Changes to these can move a task between lists; anything else only touches its own row.
+    private static readonly HashSet<string> PlacementProperties =
+    [
+        nameof(TodoItem.When), nameof(TodoItem.ScheduledDate), nameof(TodoItem.IsEvening),
+        nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt),
+    ];
+
     private readonly Dictionary<string, GroupHeader> _headers = [];
     private readonly DispatcherQueue _dispatcher;
+    private readonly DispatcherQueueTimer _dayTimer;
+    private DateOnly _today = PtDates.Today();
     private bool _refreshQueued;
+    private TodoItem? _undoItem;
 
     public MainViewModel(TodoStore store)
     {
         Store = store;
         _dispatcher = DispatcherQueue.GetForCurrentThread();
-        Title = Glyph = Subtitle = EmptyTitle = EmptyHint = Notice = Status = "";
+        Title = Glyph = Subtitle = EmptyTitle = EmptyHint = Notice = NoticeActionLabel = Status = "";
         Store.ItemAdded += (_, _) => Refresh(reset: false);
-        Store.ItemChanged += (_, _) => QueueRefresh();
+        Store.ItemChanged += OnItemChanged;
+        Store.ItemsRemoved += (_, _) => Refresh(reset: false);
         Store.SaveStateChanged += (_, _) => DescribeStatus();
+
+        // Checked every minute rather than timed for midnight, so waking from sleep is caught too.
+        _dayTimer = _dispatcher.CreateTimer();
+        _dayTimer.Interval = TimeSpan.FromMinutes(1);
+        _dayTimer.Tick += (_, _) =>
+        {
+            if (PtDates.Today() != _today)
+                Refresh(reset: false);
+        };
+        _dayTimer.Start();
 
         View = ViewKind.Today;
         Composer.Draft.Clear(TaskDraft.DefaultFor(View));
-        Describe(PtDates.Today(), 0);
+        Describe(_today, 0);
         _ = InitializeAsync();
     }
 
@@ -36,11 +60,21 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ComposerViewModel Composer { get; } = new();
 
+    /// <summary>The details pane; its <see cref="EditorViewModel.Item"/> is the selected task.</summary>
+    public EditorViewModel Editor { get; } = new();
+
     /// <summary>Flat list of <see cref="GroupHeader"/> and <see cref="TodoItem"/> rows.</summary>
     public RowCollection<object> Rows { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTrashView))]
     public partial ViewKind View { get; set; }
+
+    public bool IsTrashView => View == ViewKind.Trash;
+
+    /// <summary>How many tasks are in the trash, for "Esvaziar lixo".</summary>
+    [ObservableProperty]
+    public partial int TrashCount { get; set; }
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -76,6 +110,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The list <see cref="Notice"/> refers to.</summary>
     public ViewKind NoticeView { get; private set; }
 
+    public NoticeAction NoticeAction { get; private set; }
+
+    [ObservableProperty]
+    public partial string NoticeActionLabel { get; set; }
+
     /// <summary>A problem with the data file, if any.</summary>
     [ObservableProperty]
     public partial string Status { get; set; }
@@ -90,8 +129,65 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // The draft is kept: opening the composer again brings it back.
         Composer.IsOpen = false;
+        Editor.Close();
         View = view;
         Refresh(reset: true);
+    }
+
+    /// <summary>Opens a task in the details pane.</summary>
+    public void Select(TodoItem item)
+    {
+        Composer.IsOpen = false;
+        Editor.Item = item;
+    }
+
+    public void CloseEditor() => Editor.Close();
+
+    public void ToggleDone(TodoItem item) => item.SetDone(!item.IsDone, DateTimeOffset.Now);
+
+    /// <summary>Moves a task to the trash, with a notice that can undo it.</summary>
+    public void Trash(TodoItem item)
+    {
+        if (Editor.Item == item)
+            Editor.Close();
+        item.MoveToTrash(DateTimeOffset.Now);
+        _undoItem = item;
+        ShowNotice("Tarefa apagada.", NoticeAction.Undo, View);
+    }
+
+    public void Restore(TodoItem item)
+    {
+        if (Editor.Item == item)
+            Editor.Close();
+        item.Restore();
+        var target = TaskViews.IsInLogbook(item, _today) ? ViewKind.Logbook : TaskViews.ViewOf(item, _today);
+        ShowNotice($"Tarefa restaurada em «{ViewTitle(target)}».", NoticeAction.Show, target);
+    }
+
+    public void DeletePermanently(TodoItem item)
+    {
+        if (Editor.Item == item)
+            Editor.Close();
+        Store.Remove([item]);
+    }
+
+    public void EmptyTrash()
+    {
+        if (Editor.Item?.IsTrashed == true)
+            Editor.Close();
+        Store.Remove(Store.Items.Where(i => i.IsTrashed).ToList());
+    }
+
+    /// <summary>Runs the notice's button. Returns the list to show, if the button was "Ver".</summary>
+    public ViewKind? RunNoticeAction()
+    {
+        IsNoticeOpen = false;
+        if (NoticeAction == NoticeAction.Show)
+            return NoticeView;
+        if (_undoItem is { IsTrashed: true } item)
+            item.Restore();
+        _undoItem = null;
+        return null;
     }
 
     public void OpenComposer()
@@ -163,13 +259,40 @@ public sealed partial class MainViewModel : ObservableObject
         Refresh(reset: true);
     }
 
-    private void ShowNotice(TodoItem item, ViewKind target, DateOnly today)
+    private void ShowNotice(TodoItem item, ViewKind target, DateOnly today) =>
+        ShowNotice(
+            item.ScheduledDate is { } day
+                ? $"Tarefa agendada para {(day == today.AddDays(1) ? "amanhã" : PtDates.Long(day, today))}."
+                : $"Tarefa guardada em «{ViewTitle(target)}».",
+            NoticeAction.Show,
+            target);
+
+    private void ShowNotice(string text, NoticeAction action, ViewKind view)
     {
-        Notice = item.ScheduledDate is { } day
-            ? $"Tarefa agendada para {(day == today.AddDays(1) ? "amanhã" : PtDates.Long(day, today))}."
-            : $"Tarefa guardada em «{ViewTitle(target)}».";
-        NoticeView = target;
+        Notice = text;
+        NoticeAction = action;
+        NoticeActionLabel = action == NoticeAction.Undo ? "Desfazer" : "Ver";
+        NoticeView = view;
+        // Reopening restarts the page's timer that hides it.
+        IsNoticeOpen = false;
         IsNoticeOpen = true;
+    }
+
+    private void OnItemChanged(object? sender, ItemChangedEventArgs e)
+    {
+        // Typing in the pane changes the title or notes on every key: the row updates itself,
+        // and the list doesn't need rebuilding.
+        if (PlacementProperties.Contains(e.Property))
+            QueueRefresh();
+    }
+
+    // The day turned (at midnight, or while the computer slept): labels, sections and pickers move on.
+    private void OnDayChanged()
+    {
+        foreach (var item in Store.Items)
+            item.RefreshDates();
+        Composer.RefreshDates();
+        Editor.RefreshDates();
     }
 
     /// <summary>
@@ -180,6 +303,11 @@ public sealed partial class MainViewModel : ObservableObject
     private void Refresh(bool reset)
     {
         var today = PtDates.Today();
+        if (today != _today)
+        {
+            _today = today;
+            OnDayChanged();
+        }
         if (!Store.IsReady)
         {
             // Nothing to show yet, but no "empty list" either: the data is on its way.
@@ -188,6 +316,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         (InboxCount, TodayCount) = TaskViews.Counts(Store.Items, today);
+        TrashCount = Store.Items.Count(i => i.IsTrashed);
         if (reset)
             _headers.Clear();
 
@@ -260,8 +389,8 @@ public sealed partial class MainViewModel : ObservableObject
             ViewKind.Upcoming => ("Nada agendado", "As tarefas com dia marcado aparecem aqui, agrupadas por dia."),
             ViewKind.Anytime => ("Nada a qualquer altura", "Tarefas sem data, para fazer quando der jeito."),
             ViewKind.Someday => ("Nada para algum dia", "Ideias e planos para mais tarde ficam aqui."),
-            ViewKind.Logbook => ("O registo chega em breve", "As tarefas concluídas vão aparecer aqui."),
-            _ => ("O lixo chega em breve", "As tarefas apagadas vão aparecer aqui."),
+            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui no dia seguinte, agrupadas pelo dia em que as acabaste."),
+            _ => ("O lixo está vazio", "As tarefas apagadas ficam aqui até as restaurares ou esvaziares o lixo."),
         };
     }
 

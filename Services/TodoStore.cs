@@ -5,6 +5,14 @@ using Teta.Persistence;
 
 namespace Teta.Services;
 
+public sealed class ItemChangedEventArgs(TodoItem item, string property) : EventArgs
+{
+    public TodoItem Item { get; } = item;
+
+    /// <summary>The stored property that changed.</summary>
+    public string Property { get; } = property;
+}
+
 /// <summary>
 /// Owns every task. The data file is read off the UI thread as soon as the store is created;
 /// saves are debounced, snapshotted on the UI thread and written in the background, in order.
@@ -16,7 +24,8 @@ public sealed class TodoStore
     [
         nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.When), nameof(TodoItem.IsEvening),
         nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline), nameof(TodoItem.Tags), nameof(TodoItem.IsDone),
-        nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.ProjectId), nameof(TodoItem.ChecklistSummary),
+        nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ProjectId),
+        nameof(TodoItem.ChecklistSummary),
     ];
 
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
@@ -58,7 +67,10 @@ public sealed class TodoStore
     public event EventHandler<TodoItem>? ItemAdded;
 
     /// <summary>A stored property of a task changed.</summary>
-    public event EventHandler<TodoItem>? ItemChanged;
+    public event EventHandler<ItemChangedEventArgs>? ItemChanged;
+
+    /// <summary>Tasks were deleted for good.</summary>
+    public event EventHandler? ItemsRemoved;
 
     /// <summary><see cref="SaveFailed"/> changed.</summary>
     public event EventHandler? SaveStateChanged;
@@ -71,6 +83,19 @@ public sealed class TodoStore
         _items.Add(item);
         ScheduleSave();
         ItemAdded?.Invoke(this, item);
+    }
+
+    /// <summary>Deletes tasks for good.</summary>
+    public void Remove(IReadOnlyCollection<TodoItem> items)
+    {
+        if (items.Count == 0)
+            return;
+        var gone = items.ToHashSet();
+        foreach (var item in gone)
+            item.PropertyChanged -= OnItemPropertyChanged;
+        _items.RemoveAll(gone.Contains);
+        ScheduleSave();
+        ItemsRemoved?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Writes pending changes and waits for the disk. Call on exit.</summary>
@@ -115,7 +140,7 @@ public sealed class TodoStore
         if (sender is not TodoItem item || e.PropertyName is null || !StoredProperties.Contains(e.PropertyName))
             return;
         ScheduleSave();
-        ItemChanged?.Invoke(this, item);
+        ItemChanged?.Invoke(this, new ItemChangedEventArgs(item, e.PropertyName));
     }
 
     private void ScheduleSave()

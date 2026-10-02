@@ -41,24 +41,31 @@ public sealed partial class ComposerViewModel : ObservableObject
     // CalendarDatePicker works in DateTimeOffset; the draft in plain days.
     public DateTimeOffset? DateValue
     {
-        get => ToOffset(Draft.Date);
-        set => Draft.Date = ToDay(value);
+        get => DateConvert.ToOffset(Draft.Date);
+        set => Draft.Date = DateConvert.ToDay(value);
     }
 
     public DateTimeOffset? DeadlineValue
     {
-        get => ToOffset(Draft.Deadline);
-        set => Draft.Deadline = ToDay(value);
+        get => DateConvert.ToOffset(Draft.Deadline);
+        set => Draft.Deadline = DateConvert.ToDay(value);
     }
 
     /// <summary>Earliest day the pickers offer.</summary>
-    public DateTimeOffset MinDate => ToOffset(PtDates.Today())!.Value;
+    public DateTimeOffset MinDate => DateConvert.ToOffset(PtDates.Today())!.Value;
 
     public void Revalidate()
     {
         var problem = Draft.Check(PtDates.Today());
         Error = problem is DraftProblem.None or DraftProblem.MissingTitle ? "" : TaskDraft.Describe(problem);
         CanCreate = IsReady && problem == DraftProblem.None;
+    }
+
+    /// <summary>The day changed: the pickers start a day later and "past" moves on.</summary>
+    public void RefreshDates()
+    {
+        OnPropertyChanged(nameof(MinDate));
+        Revalidate();
     }
 
     partial void OnIsReadyChanged(bool value) => Revalidate();
@@ -84,12 +91,4 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
         Revalidate();
     }
-
-    // Noon, so no time zone or daylight-saving shift can move the day.
-    private static DateTimeOffset? ToOffset(DateOnly? day) =>
-        day is { } d ? new DateTimeOffset(d.ToDateTime(new TimeOnly(12, 0))) : null;
-
-    // The picker reports the chosen day in local time.
-    private static DateOnly? ToDay(DateTimeOffset? value) =>
-        value is { } v ? DateOnly.FromDateTime(v.LocalDateTime) : null;
 }

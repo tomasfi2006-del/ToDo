@@ -1,0 +1,163 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Teta.Models;
+using Teta.Tasks;
+
+namespace Teta.ViewModels;
+
+/// <summary>
+/// The details pane: the selected task, edited live (fields bind straight to it and the store
+/// saves with its usual debounce), plus the "Quando" chips and the dates as the pickers want them.
+/// </summary>
+public sealed partial class EditorViewModel : ObservableObject
+{
+    private string _lastTitle = "";
+    private bool _syncing;
+
+    public EditorViewModel()
+    {
+        CreatedText = "";
+    }
+
+    /// <summary>The task in the pane, or null when the pane is closed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue))]
+    public partial TodoItem? Item { get; set; }
+
+    public bool IsOpen => Item is not null;
+
+    public bool IsTrashed => Item?.IsTrashed == true;
+
+    /// <summary>The "Quando" chip that's picked. Picking "Escolher dia" waits for the day.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDateChoice))]
+    public partial WhenChoice When { get; set; }
+
+    public bool IsDateChoice => When == WhenChoice.Date;
+
+    [ObservableProperty]
+    public partial string CreatedText { get; set; }
+
+    // CalendarDatePicker works in DateTimeOffset; the task in plain days.
+    public DateTimeOffset? DateValue
+    {
+        get => Item?.When == WhenKind.Upcoming ? DateConvert.ToOffset(Item.ScheduledDate) : null;
+        set
+        {
+            if (Item is null || DateConvert.ToDay(value) is not { } day)
+                return;
+            TaskSchedule.Apply(Item, WhenChoice.Date, day, PtDates.Today());
+        }
+    }
+
+    public DateTimeOffset? DeadlineValue
+    {
+        get => DateConvert.ToOffset(Item?.Deadline);
+        set
+        {
+            if (Item is not null)
+                Item.Deadline = DateConvert.ToDay(value);
+        }
+    }
+
+    public bool HasDeadline => Item?.Deadline is not null;
+
+    /// <summary>Earliest day for scheduling.</summary>
+    public DateTimeOffset MinDate => DateConvert.ToOffset(PtDates.Today())!.Value;
+
+    /// <summary>Earliest deadline: today, or the task's own if it has already passed.</summary>
+    public DateTimeOffset DeadlineMinDate =>
+        DateConvert.ToOffset(Item?.Deadline is { } d && d < PtDates.Today() ? d : PtDates.Today())!.Value;
+
+    /// <summary>Picks a "Quando" chip. "Escolher dia" only moves the task once a day is picked.</summary>
+    public void Choose(WhenChoice choice)
+    {
+        if (Item is null || _syncing)
+            return;
+        When = choice;
+        if (choice != WhenChoice.Date)
+            TaskSchedule.Apply(Item, choice, null, PtDates.Today());
+    }
+
+    public void Close() => Item = null;
+
+    /// <summary>The day changed: "Amanhã" may now be "Hoje", and the pickers start a day later.</summary>
+    public void RefreshDates()
+    {
+        SyncFromItem();
+        OnPropertyChanged(nameof(MinDate));
+        OnPropertyChanged(nameof(DeadlineMinDate));
+    }
+
+    partial void OnItemChanged(TodoItem? oldValue, TodoItem? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= OnItemPropertyChanged;
+            // A title can't be left empty: give back the last one it had.
+            if (string.IsNullOrWhiteSpace(oldValue.Title) && _lastTitle.Length > 0)
+                oldValue.Title = _lastTitle;
+        }
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += OnItemPropertyChanged;
+            _lastTitle = newValue.Title;
+            CreatedText = newValue.CreatedAt is { } created ? Created(DateOnly.FromDateTime(created.LocalDateTime), PtDates.Today()) : "";
+        }
+        SyncFromItem();
+    }
+
+    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(TodoItem.Title):
+                if (Item?.Title is { } title && !string.IsNullOrWhiteSpace(title))
+                    _lastTitle = title;
+                break;
+            case nameof(TodoItem.When) or nameof(TodoItem.IsEvening) or nameof(TodoItem.ScheduledDate):
+                SyncFromItem();
+                break;
+            case nameof(TodoItem.Deadline):
+                OnPropertyChanged(nameof(DeadlineValue));
+                OnPropertyChanged(nameof(HasDeadline));
+                OnPropertyChanged(nameof(DeadlineMinDate));
+                break;
+            case nameof(TodoItem.IsTrashed):
+                OnPropertyChanged(nameof(IsTrashed));
+                break;
+        }
+    }
+
+    // The chips follow the task (also when it changes elsewhere, or the day turns).
+    private void SyncFromItem()
+    {
+        _syncing = true;
+        try
+        {
+            When = Item is null ? WhenChoice.Inbox : TaskSchedule.ChoiceOf(Item, PtDates.Today()).Choice;
+            OnPropertyChanged(nameof(DateValue));
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    private static string Created(DateOnly day, DateOnly today) =>
+        day == today ? "Criada hoje"
+        : day == today.AddDays(-1) ? "Criada ontem"
+        : $"Criada em {PtDates.Short(day, today)}";
+}
+
+/// <summary>Between the pickers' DateTimeOffset and the plain days the tasks use.</summary>
+public static class DateConvert
+{
+    // Noon, so no time zone or daylight-saving shift can move the day.
+    public static DateTimeOffset? ToOffset(DateOnly? day) =>
+        day is { } d ? new DateTimeOffset(d.ToDateTime(new TimeOnly(12, 0))) : null;
+
+    // The picker reports the chosen day in local time.
+    public static DateOnly? ToDay(DateTimeOffset? value) =>
+        value is { } v ? DateOnly.FromDateTime(v.LocalDateTime) : null;
+}
