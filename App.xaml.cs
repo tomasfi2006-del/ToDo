@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Teta.Models;
+using Teta.Persistence;
 using Teta.Services;
 
 namespace Teta;
@@ -21,6 +23,12 @@ public partial class App : Application
     /// <summary>All tasks, read from disk in the background at launch.</summary>
     public static TodoStore Store { get; private set; } = null!;
 
+    /// <summary>How the app looks (settings.json): density now, theme and accent from the next start.</summary>
+    public static AppSettings Settings { get; private set; } = new();
+
+    /// <summary>Where settings.json lives.</summary>
+    public static string SettingsPath => Path.Combine(DataFolder, "settings.json");
+
     /// <summary>Gives the tasks' reminders while the app is open.</summary>
     public static Reminders Reminders { get; private set; } = null!;
 
@@ -30,6 +38,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        ApplySettings();
         // WinUI's message often says more than the exception (e.g. the XAML line and position).
         UnhandledException += (_, e) => Log($"{e.Message}{Environment.NewLine}{e.Exception}");
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log($"{e.ExceptionObject}");
@@ -52,6 +61,43 @@ public partial class App : Application
         Window = new MainWindow();
         Window.Activate();
         _ = Reminders.StartAsync();
+    }
+
+    // Theme and accent colour can only be set before the first window, so they take effect at the next start.
+    private void ApplySettings()
+    {
+        Settings = AppSettings.Load(SettingsPath);
+        Ui.Compact = Settings.Compact;
+        try
+        {
+            if (Settings.Theme != ThemeChoice.System)
+                RequestedTheme = Settings.Theme == ThemeChoice.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+            if (Settings.Accent is >= 0 && Settings.Accent < TagColors.Count)
+                SetAccent(TagColors.Palette[Settings.Accent]);
+        }
+        catch (Exception)
+        {
+            // A look that can't be applied is not worth stopping for: the app starts as Windows has it.
+        }
+    }
+
+    // The accent and its lighter and darker shades, which the controls take their states from.
+    private void SetAccent(Rgb accent)
+    {
+        static Windows.UI.Color Mix(Rgb from, byte to, double amount) => Windows.UI.Color.FromArgb(
+            255,
+            (byte)(from.R + (to - from.R) * amount),
+            (byte)(from.G + (to - from.G) * amount),
+            (byte)(from.B + (to - from.B) * amount));
+
+        var resources = Resources;
+        resources["SystemAccentColor"] = Windows.UI.Color.FromArgb(255, accent.R, accent.G, accent.B);
+        resources["SystemAccentColorLight1"] = Mix(accent, 255, 0.2);
+        resources["SystemAccentColorLight2"] = Mix(accent, 255, 0.4);
+        resources["SystemAccentColorLight3"] = Mix(accent, 255, 0.6);
+        resources["SystemAccentColorDark1"] = Mix(accent, 0, 0.2);
+        resources["SystemAccentColorDark2"] = Mix(accent, 0, 0.4);
+        resources["SystemAccentColorDark3"] = Mix(accent, 0, 0.6);
     }
 
     // The first copy creates an event named after the data folder and waits on it. A later copy

@@ -694,6 +694,17 @@ Select-Item (Find-Nav $app 'Próximos')
 if (Find-Row $app 'Regar plantas') { Fail $app 'Reopening the task did not take the next one back.' }
 Assert-Running $app 'while repeating a task'
 
+# 10h. "Aparência": compact rows are shown at once and kept in settings.json.
+Invoke-Element $app (Find-Nav $app 'Aparência')
+Start-Sleep -Milliseconds 500
+$compact = Find-All $app $Types::RadioButton | Where-Object { $_.Current.Name -eq 'Compacta' } | Select-Object -First 1
+if (-not $compact) { Fail $app 'The appearance dialog has no "Compacta".' }
+$compact.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Save-Screenshot '15n2-appearance'
+Invoke-Button $app 'Guardar'
+Save-Screenshot '15o-compact'
+Assert-Running $app 'while changing the appearance'
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -759,6 +770,11 @@ if (-not $beach -or $beach.Tags -ne '#grupo' -or -not $beach.IsDone) {
 }
 if (($items | Where-Object Title -eq 'Lavar loica').Tags -ne '#lar') {
     Write-Host '::error::Renaming #casa to #lar did not reach the tasks.'
+    exit 1
+}
+$settingsFile = Join-Path $dataDir 'settings.json'
+if (-not (Test-Path $settingsFile) -or -not ((Get-Content $settingsFile -Raw) | ConvertFrom-Json).Compact) {
+    Write-Host '::error::The compact density was not saved in settings.json.'
     exit 1
 }
 $water = @($items | Where-Object Title -eq 'Regar plantas')

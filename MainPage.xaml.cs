@@ -112,6 +112,8 @@ public sealed partial class MainPage : Page
     {
         if (ReferenceEquals(args.InvokedItemContainer, NewListItem))
             _ = NewListAsync(open: true);
+        else if (ReferenceEquals(args.InvokedItemContainer, AppearanceItem))
+            _ = ShowAppearanceAsync();
         else if (ReferenceEquals(args.InvokedItemContainer, TagsItem))
             _ = Dialogs.ShowAsync(new TagsDialog(ViewModel) { XamlRoot = XamlRoot });
         // Picking the list that's still selected under the search results goes back to it.

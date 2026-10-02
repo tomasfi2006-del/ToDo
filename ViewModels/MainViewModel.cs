@@ -881,6 +881,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// lists); otherwise only the difference is applied, so untouched rows keep their place,
     /// focus and scroll position.
     /// </summary>
+    /// <summary>Draws the rows again from scratch (the density changed).</summary>
+    public void RebuildRows() => Refresh(reset: true);
+
     private void Refresh(bool reset)
     {
         var today = PtDates.Today();

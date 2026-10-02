@@ -721,6 +721,15 @@
                     <FontIcon Glyph="&#xE8EC;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
+            <NavigationViewItem
+                x:Name="AppearanceItem"
+                Content="Aparência"
+                SelectsOnInvoked="False"
+                ToolTipService.ToolTip="Densidade, tema e cor">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE790;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
         </NavigationView.FooterMenuItems>
 
         <!-- The list, and the details pane beside it (or in its place when there isn't room for both:

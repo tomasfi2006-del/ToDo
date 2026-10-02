@@ -36,8 +36,11 @@ public static class Ui
 
     public static bool AnyOf(bool a, bool b, bool c, bool d) => a || b || c || d;
 
+    /// <summary>Rows closer together ("Aparência"). The page draws the rows again when it changes.</summary>
+    public static bool Compact { get; set; }
+
     /// <summary>A row's padding: a subtask under its parent sits further in.</summary>
-    public static Thickness RowPadding(bool nested) => new(nested ? 30 : 0, 9, 0, 9);
+    public static Thickness RowPadding(bool nested) => new(nested ? 30 : 0, Compact ? 4 : 9, 0, Compact ? 4 : 9);
 
     /// <summary>"↳ Mudança", for a subtask away from its parent.</summary>
     public static string ParentLabel(string name) => "↳ " + name;
