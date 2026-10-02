@@ -886,6 +886,7 @@ public sealed partial class MainViewModel : ObservableObject
             ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (count > 0 ? " · " + tally : ""),
             ViewKind.Logbook when LogbookDayFilter is { } day => PtDates.Capitalize(PtDates.Relative(day, today, longForm: true)) + (count > 0 ? " · " + tally : ""),
             ViewKind.Project when CurrentProject is { } project && _progress.TryGetValue(project.Id, out var p) => ListEntry.Describe(p.Done, p.Total),
+            ViewKind.Trash when count > 0 => $"{tally} · saem sozinhas ao fim de {TaskCleanup.TrashDays} dias",
             _ => tally,
         };
 
@@ -898,9 +899,9 @@ public sealed partial class MainViewModel : ObservableObject
             ViewKind.Anytime => ("Nada a qualquer altura", "Tarefas sem data, para fazer quando der jeito."),
             ViewKind.Someday => ("Nada para algum dia", "Ideias e planos para mais tarde ficam aqui."),
             ViewKind.Logbook when LogbookDayFilter is not null => ("Nenhuma tarefa neste dia", "Não foram concluídas tarefas no dia selecionado."),
-            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui, agrupadas pelo dia em que as acabaste."),
+            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui no dia seguinte, agrupadas pelo dia em que as acabaste. Ficam cá para sempre."),
             ViewKind.Project => ("A lista está vazia", "Carrega em Ctrl+N para juntar uma tarefa a esta lista."),
-            _ => ("O lixo está vazio", "As tarefas apagadas ficam aqui até as restaurares ou esvaziares o lixo."),
+            _ => ("O lixo está vazio", $"As tarefas apagadas ficam aqui {TaskCleanup.TrashDays} dias, até as restaurares ou esvaziares o lixo. Depois saem sozinhas."),
         };
     }
 

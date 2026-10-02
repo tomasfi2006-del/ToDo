@@ -48,36 +48,60 @@ public class TaskCleanupTests
     }
 
     [Fact]
-    public void Completed_or_trashed_tasks_older_than_30_days_are_expired()
+    public void Tasks_in_the_trash_for_more_than_30_days_are_expired()
     {
-        var recentDone = new TodoItem
+        var recentTrashed = new TodoItem
         {
-            Title = "Recent done",
-            CompletedAt = Now.AddDays(-10),
-            IsDone = true,
-            IsFavorite = false,
-        };
-        var oldDone = new TodoItem
-        {
-            Title = "Old done",
-            CompletedAt = Now.AddDays(-31),
-            IsDone = true,
-            IsFavorite = false,
+            Title = "Recent trashed",
+            TrashedAt = Now.AddDays(-10),
+            IsTrashed = true,
         };
         var oldTrashed = new TodoItem
         {
             Title = "Old trashed",
             TrashedAt = Now.AddDays(-35),
             IsTrashed = true,
-            IsFavorite = false,
+        };
+        var oldDoneTrashed = new TodoItem
+        {
+            Title = "Old done, then trashed",
+            CompletedAt = Now.AddDays(-60),
+            IsDone = true,
+            TrashedAt = Now.AddDays(-31),
+            IsTrashed = true,
         };
 
-        var expired = TaskCleanup.Expired([recentDone, oldDone, oldTrashed], Now);
+        var expired = TaskCleanup.Expired([recentTrashed, oldTrashed, oldDoneTrashed], Now);
 
-        Assert.Equal(2, expired.Count);
-        Assert.Contains(oldDone, expired);
-        Assert.Contains(oldTrashed, expired);
-        Assert.DoesNotContain(recentDone, expired);
+        Assert.Equal([oldTrashed, oldDoneTrashed], expired);
+    }
+
+    [Fact]
+    public void Completed_tasks_stay_in_the_logbook_for_good()
+    {
+        var oldDone = new TodoItem
+        {
+            Title = "Done a year ago",
+            CreatedAt = Now.AddDays(-400),
+            CompletedAt = Now.AddDays(-365),
+            IsDone = true,
+        };
+        var doneWithoutDate = new TodoItem
+        {
+            Title = "Done, old file without a date",
+            CreatedAt = Now.AddDays(-400),
+            IsDone = true,
+        };
+
+        Assert.Empty(TaskCleanup.Expired([oldDone, doneWithoutDate], Now));
+    }
+
+    [Fact]
+    public void A_trashed_task_without_dates_stays()
+    {
+        var trashed = new TodoItem { Title = "No dates", IsTrashed = true };
+
+        Assert.Empty(TaskCleanup.Expired([trashed], Now));
     }
 
     [Fact]
@@ -88,8 +112,6 @@ public class TaskCleanupTests
             Id = Guid.NewGuid(),
             Title = "Parent fav",
             IsFavorite = true,
-            IsDone = true,
-            CompletedAt = Now.AddDays(-50),
         };
         var subtask = new TodoItem
         {
@@ -97,8 +119,8 @@ public class TaskCleanupTests
             ParentId = parentFav.Id,
             Title = "Subtask of fav",
             IsFavorite = false,
-            IsDone = true,
-            CompletedAt = Now.AddDays(-50),
+            IsTrashed = true,
+            TrashedAt = Now.AddDays(-50),
         };
 
         var expired = TaskCleanup.Expired([parentFav, subtask], Now);

@@ -216,7 +216,8 @@ public sealed class TodoStore
         BackupPath = result.BackupPath;
         IsReady = true;
 
-        var expired = TaskCleanup.Expired(_items, DateTimeOffset.Now, 30);
+        // The trash empties itself after 30 days; the Logbook is kept.
+        var expired = TaskCleanup.Expired(_items, DateTimeOffset.Now);
         if (expired.Count > 0)
             Remove(expired);
     }
