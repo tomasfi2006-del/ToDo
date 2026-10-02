@@ -18,18 +18,27 @@ public sealed class TodoStore
     // Only these trigger a save/refresh; derived and UI-only properties are ignored.
     private static readonly HashSet<string> StoredProperties =
     [
-        nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt),
+        nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt),
         nameof(TodoItem.When), nameof(TodoItem.DayPart), nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline),
-        nameof(TodoItem.ProjectId), nameof(TodoItem.IsTrashed), nameof(TodoItem.Tags), nameof(TodoItem.ChecklistSummary),
+        nameof(TodoItem.ProjectId), nameof(TodoItem.IsTrashed), nameof(TodoItem.ChecklistSummary),
+    ];
+
+    // Free text is saved but doesn't change which rows are shown, so typing a title
+    // doesn't rebuild the list on every keystroke.
+    private static readonly HashSet<string> TextProperties =
+    [
+        nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.Tags),
     ];
 
     private readonly string _path;
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _saveTimer;
+    private readonly DispatcherQueueTimer _dayTimer;
     private Task _writes = Task.CompletedTask;
     private bool _loading;
     private bool _flushQueued;
     private bool _unsaved;
+    private bool _readOnly;
 
     public TodoStore()
     {
@@ -39,6 +48,9 @@ public sealed class TodoStore
         _saveTimer.Interval = TimeSpan.FromMilliseconds(500);
         _saveTimer.IsRepeating = false;
         _saveTimer.Tick += (_, _) => Save();
+        _dayTimer = _dispatcher.CreateTimer();
+        _dayTimer.IsRepeating = false;
+        _dayTimer.Tick += (_, _) => OnNewDay();
         Items.CollectionChanged += OnItemsChanged;
         Projects.CollectionChanged += OnProjectsChanged;
     }
@@ -65,7 +77,15 @@ public sealed class TodoStore
                 catch (JsonException)
                 {
                     // Keep the unreadable file instead of overwriting it on the next save.
-                    File.Copy(_path, _path + ".bak", overwrite: true);
+                    // Timestamped, so a second bad load can't replace the first backup.
+                    var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                    File.Copy(_path, $"{_path}.{stamp}.bak", overwrite: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // The file exists but can't be read: running on empty data and saving
+                    // would destroy it, so don't write anything this session.
+                    _readOnly = true;
                 }
             }
         }
@@ -76,6 +96,25 @@ public sealed class TodoStore
 
         PromoteDueItems();
         UpdateProgress();
+        ScheduleNewDay();
+    }
+
+    /// <summary>True when the data file couldn't be read, so changes are not being saved.</summary>
+    public bool IsReadOnly => _readOnly;
+
+    // Rolls Today over at midnight so a window left open overnight doesn't show yesterday.
+    private void ScheduleNewDay()
+    {
+        var wait = DateTime.Today.AddDays(1) - DateTime.Now + TimeSpan.FromSeconds(1);
+        _dayTimer.Interval = wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1);
+        _dayTimer.Start();
+    }
+
+    private void OnNewDay()
+    {
+        PromoteDueItems();
+        Changed?.Invoke(this, EventArgs.Empty);
+        ScheduleNewDay();
     }
 
     /// <summary>Moves scheduled tasks whose day has come into Today.</summary>
@@ -118,12 +157,21 @@ public sealed class TodoStore
     {
         if (_unsaved)
             Save();
-        _writes.Wait();
+        try
+        {
+            _writes.Wait();
+        }
+        catch (AggregateException)
+        {
+            // The last write failed; there is nothing more to do while exiting.
+        }
     }
 
     private void Save()
     {
         _saveTimer.Stop();
+        if (_readOnly)
+            return;
         _unsaved = false;
         // Serializing a snapshot is cheap; the disk write happens in the background, in order.
         var json = JsonSerializer.Serialize(Snapshot(), StoreJsonContext.Default.StoreData);
@@ -138,15 +186,20 @@ public sealed class TodoStore
             File.WriteAllText(temp, json);
             File.Move(temp, _path, overwrite: true);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Disk busy or full; the next save retries with the latest state.
-            _dispatcher.TryEnqueue(() => _unsaved = true);
+            // Disk busy, locked or full: try again shortly with the latest state.
+            _dispatcher.TryEnqueue(() =>
+            {
+                _unsaved = true;
+                _saveTimer.Start();
+            });
         }
     }
 
     private StoreData Snapshot() => new()
     {
+        Version = StoreData.CurrentVersion,
         Projects = Projects.Select(p => new ProjectData { Id = p.Id, Name = p.Name }).ToList(),
         Items = Items.Select(i => new TodoData
         {
@@ -210,6 +263,11 @@ public sealed class TodoStore
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is not null && TextProperties.Contains(e.PropertyName))
+        {
+            MarkUnsaved();
+            return;
+        }
         if (e.PropertyName is null || !StoredProperties.Contains(e.PropertyName))
             return;
         if (e.PropertyName == nameof(TodoItem.ProjectId) && sender is TodoItem item)
@@ -238,13 +296,20 @@ public sealed class TodoStore
         MarkChanged();
     }
 
-    private void MarkChanged()
+    private void MarkUnsaved()
     {
         if (_loading)
             return;
         _unsaved = true;
         _saveTimer.Stop();
         _saveTimer.Start();
+    }
+
+    private void MarkChanged()
+    {
+        if (_loading)
+            return;
+        MarkUnsaved();
         if (_flushQueued)
             return;
         _flushQueued = true;
@@ -299,6 +364,10 @@ public sealed class TodoStore
 
 internal sealed class StoreData
 {
+    public const int CurrentVersion = 1;
+
+    /// <summary>Schema version, so later format changes can migrate older files.</summary>
+    public int Version { get; set; } = CurrentVersion;
     public List<ProjectData> Projects { get; set; } = [];
     public List<TodoData> Items { get; set; } = [];
 }

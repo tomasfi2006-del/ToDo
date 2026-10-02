@@ -147,7 +147,7 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Adds a task from the quick-entry line. "#word" becomes a tag and anything
-    /// after "//" becomes the note.
+    /// after a standalone "//" becomes the note.
     /// </summary>
     public void CommitQuickEntry()
     {
@@ -156,7 +156,7 @@ public partial class MainViewModel : ObservableObject
             return;
 
         var notes = "";
-        var split = text.IndexOf("//", StringComparison.Ordinal);
+        var split = NoteMarker(text);
         if (split >= 0)
         {
             notes = text[(split + 2)..].Trim();
@@ -197,6 +197,15 @@ public partial class MainViewModel : ObservableObject
 
         Store.Items.Add(item);
         QuickEntryText = "";
+    }
+
+    /// <summary>Index of a "//" that stands alone, so URLs such as "https://x.com" stay in the title.</summary>
+    private static int NoteMarker(string text)
+    {
+        for (var i = text.IndexOf("//", StringComparison.Ordinal); i >= 0; i = text.IndexOf("//", i + 1, StringComparison.Ordinal))
+            if ((i == 0 || char.IsWhiteSpace(text[i - 1])) && (i + 2 == text.Length || char.IsWhiteSpace(text[i + 2])))
+                return i;
+        return -1;
     }
 
     [RelayCommand]
@@ -295,7 +304,7 @@ public partial class MainViewModel : ObservableObject
 
             case ViewKind.Upcoming:
                 foreach (var day in items
-                    .Where(i => i.IsLive && !i.IsDone && i.When == WhenKind.Upcoming)
+                    .Where(i => i.IsLive && i.When == WhenKind.Upcoming)
                     .GroupBy(i => i.ScheduledDate?.LocalDateTime.Date ?? today.AddDays(1))
                     .OrderBy(g => g.Key))
                     Group(day.Key.ToString("yyyyMMdd"), PtDates.Relative(day.Key, longForm: true), "", Red, day);

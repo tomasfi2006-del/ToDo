@@ -11,6 +11,7 @@ namespace Teta;
 public sealed partial class MainPage : Page
 {
     private readonly Dictionary<Project, (TextBlock Name, TextBlock Progress)> _projectLabels = [];
+    private bool _rebuildingNav;
 
     public MainViewModel ViewModel { get; } = new(App.Store);
 
@@ -32,6 +33,9 @@ public sealed partial class MainPage : Page
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        // Rebuilding the list items re-selects the open list; that isn't a navigation.
+        if (_rebuildingNav)
+            return;
         switch ((args.SelectedItem as NavigationViewItem)?.Tag)
         {
             case Project project:
@@ -142,6 +146,19 @@ public sealed partial class MainPage : Page
     }
 
     private void BuildProjectItems()
+    {
+        _rebuildingNav = true;
+        try
+        {
+            RebuildProjectItems();
+        }
+        finally
+        {
+            _rebuildingNav = false;
+        }
+    }
+
+    private void RebuildProjectItems()
     {
         var selected = (Nav.SelectedItem as NavigationViewItem)?.Tag as Project;
         foreach (var old in Nav.MenuItems.OfType<NavigationViewItem>().Where(i => i.Tag is Project).ToList())
