@@ -687,6 +687,43 @@ public sealed partial class MainViewModel : ObservableObject
         Composer.IsOpen = true;
     }
 
+    /// <summary>Opens the composer with something dragged onto the window: its title and notes. A draft already started keeps what it has and gets this as notes.</summary>
+    public void OpenComposerWith(DroppedTask dropped)
+    {
+        OpenComposer();
+        var draft = Composer.Draft;
+        if (string.IsNullOrWhiteSpace(draft.Title))
+        {
+            draft.Title = dropped.Title;
+            draft.Notes = string.IsNullOrWhiteSpace(draft.Notes) ? dropped.Notes : draft.Notes + "\n" + dropped.Notes;
+        }
+        else
+        {
+            var extra = string.Join("\n", new[] { dropped.Title, dropped.Notes }.Where(s => s.Length > 0));
+            draft.Notes = string.IsNullOrWhiteSpace(draft.Notes) ? extra : draft.Notes + "\n" + extra;
+        }
+        Composer.Revalidate();
+    }
+
+    /// <summary>Makes a task of each thing dragged onto the window (files, say), where the list on screen puts new tasks.</summary>
+    public void CreateFromDrop(IReadOnlyList<DroppedTask> dropped)
+    {
+        if (!Store.IsReady)
+            return;
+        var today = PtDates.Today();
+        var now = DateTimeOffset.Now;
+        foreach (var d in dropped)
+        {
+            var item = new TodoItem { CreatedAt = now, Title = d.Title, Notes = d.Notes };
+            TaskSchedule.Apply(item, TaskDraft.DefaultFor(View), null, today);
+            TaskSchedule.AssignProject(item, DefaultProjectId);
+            if (View == ViewKind.Favorites)
+                item.IsFavorite = true;
+            Store.Add(item);
+        }
+        ShowNotice(dropped.Count == 1 ? "Tarefa criada." : $"{dropped.Count} tarefas criadas.", NoticeAction.None, View, CurrentProject);
+    }
+
     public void CloseComposer() => Composer.IsOpen = false;
 
     public void DiscardComposer()

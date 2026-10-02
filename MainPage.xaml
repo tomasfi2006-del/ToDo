@@ -9,6 +9,9 @@
     xmlns:t="using:Teta.Tasks"
     xmlns:vm="using:Teta.ViewModels"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    AllowDrop="True"
+    DragOver="Page_DragOver"
+    Drop="Page_Drop"
     Language="pt-PT"
     mc:Ignorable="d">
 
