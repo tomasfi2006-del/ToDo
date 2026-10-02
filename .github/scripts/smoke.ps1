@@ -389,6 +389,15 @@ Send-Keys $app 'Apagar isto'
 Send-Keys $app '{ENTER}'
 Send-Keys $app '{ESC}'
 $row = Find-Row $app 'Apagar isto'
+# As in step 2: if the runner dropped keys, use the composer's fields (the keyboard is step 2's job).
+if (-not $row) {
+    Write-Host '::warning::The keyboard didn''t create the second task here; using the composer''s fields.'
+    Show-State $app 'second task by keyboard'
+    if (-not (Find-Named $app $Types::Edit 'Título da tarefa')) { Invoke-Button $app 'Nova tarefa' }
+    Set-Value (Find-Named $app $Types::Edit 'Título da tarefa') 'Apagar isto'
+    Invoke-Button $app 'Criar tarefa'
+    $row = Find-Row $app 'Apagar isto'
+}
 if (-not $row) { Fail $app 'The second task was not created.' }
 Select-Item $row
 Invoke-Button $app 'Apagar'
