@@ -90,10 +90,10 @@ public class TaskSearchTests
 
         var sections = TaskSearch.Find([someday, later, inbox, soon, due, doneToday], "x", Today);
 
-        Assert.Equal(["Entrada", "Hoje", "Próximos", "A qualquer altura", "Algum dia"], sections.Select(s => s.Title));
+        Assert.Equal(["Entrada", "Hoje", "Próximos", "Algum dia", "Registo"], sections.Select(s => s.Title));
         Assert.Equal([soon, later], sections[2].Items);
         Assert.Equal([due], sections[1].Items);
-        Assert.Equal([doneToday], sections[3].Items);
+        Assert.Equal([doneToday], sections[4].Items);
         Assert.Equal(sections.Count, sections.Select(s => s.Key).Distinct().Count());
     }
 }

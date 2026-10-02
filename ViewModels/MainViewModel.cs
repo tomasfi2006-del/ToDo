@@ -843,7 +843,7 @@ public sealed partial class MainViewModel : ObservableObject
             ViewKind.Upcoming => ("Nada agendado", "As tarefas com dia marcado aparecem aqui, agrupadas por dia."),
             ViewKind.Anytime => ("Nada a qualquer altura", "Tarefas sem data, para fazer quando der jeito."),
             ViewKind.Someday => ("Nada para algum dia", "Ideias e planos para mais tarde ficam aqui."),
-            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui no dia seguinte, agrupadas pelo dia em que as acabaste."),
+            ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui logo que as concluis, agrupadas pelo dia em que as acabaste."),
             ViewKind.Project => ("A lista está vazia", "Carrega em Ctrl+N para juntar uma tarefa a esta lista."),
             _ => ("O lixo está vazio", "As tarefas apagadas ficam aqui até as restaurares ou esvaziares o lixo."),
         };

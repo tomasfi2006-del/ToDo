@@ -36,16 +36,16 @@ public class CompletionTests
     }
 
     [Fact]
-    public void A_task_completed_today_stays_in_its_list_until_the_day_ends()
+    public void A_completed_task_goes_to_the_logbook_at_once()
     {
         var item = Done("x", Today, WhenKind.Anytime);
 
+        Assert.False(TaskViews.Shows(ViewKind.Anytime, item, Today));
+        Assert.True(TaskViews.Shows(ViewKind.Logbook, item, Today));
+
+        item.SetDone(false, At(Today));
         Assert.True(TaskViews.Shows(ViewKind.Anytime, item, Today));
         Assert.False(TaskViews.Shows(ViewKind.Logbook, item, Today));
-
-        var tomorrow = Today.AddDays(1);
-        Assert.False(TaskViews.Shows(ViewKind.Anytime, item, tomorrow));
-        Assert.True(TaskViews.Shows(ViewKind.Logbook, item, tomorrow));
     }
 
     [Fact]
@@ -77,10 +77,11 @@ public class CompletionTests
 
         var sections = TaskViews.Sections([monday, yesterdayMorning, undated, todays, yesterdayEvening], ViewKind.Logbook, Today);
 
-        Assert.Equal(["Ontem", "Segunda-feira, 28 de setembro", "Sem data"], sections.Select(s => s.Title));
-        Assert.Equal([yesterdayEvening, yesterdayMorning], sections[0].Items);
-        Assert.Equal([monday], sections[1].Items);
-        Assert.Equal([undated], sections[2].Items);
+        Assert.Equal(["Hoje", "Ontem", "Segunda-feira, 28 de setembro", "Sem data"], sections.Select(s => s.Title));
+        Assert.Equal([todays], sections[0].Items);
+        Assert.Equal([yesterdayEvening, yesterdayMorning], sections[1].Items);
+        Assert.Equal([monday], sections[2].Items);
+        Assert.Equal([undated], sections[3].Items);
     }
 
     [Fact]

@@ -374,7 +374,7 @@ if (-not $created) {
     Assert-Running $app 'while creating a task through UI Automation'
 }
 
-# 3. Open it in the details pane, rename it and complete it: it stays in Today, struck through.
+# 3. Open it in the details pane, rename it and complete it: it leaves Today for the Logbook at once.
 Select-Item (Find-Row $app 'Comprar pao')
 Save-Screenshot '05-details'
 Show-State $app 'details pane open'
@@ -393,8 +393,13 @@ Invoke-Button $app 'Fechar'
 Save-Screenshot '06b-closed'
 Show-State $app 'pane closed'
 Test-Overlaps $app 'Pane closed'
-if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'A task completed today left its list.' }
-if (-not (Find-Named $app $Types::Button 'Reabrir Comprar pao e leite')) { Fail $app 'The row does not show the task as completed.' }
+if (Find-Row $app 'Comprar pao') { Fail $app 'The completed task is still in Today.' }
+Select-Item (Find-Nav $app 'Registo')
+Save-Screenshot '06c-logbook'
+Show-State $app 'logbook'
+if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The completed task is not in the Logbook.' }
+if (-not (Find-Named $app $Types::Button 'Reabrir Comprar pao e leite')) { Fail $app 'The Logbook does not show the task as completed.' }
+Select-Item (Find-Nav $app 'Hoje')
 
 # 4. Create another task and delete it from the pane: it leaves the list and shows in the trash.
 Send-Keys $app '^n'
@@ -555,8 +560,9 @@ Save-Screenshot '15g-tag-renamed'
 Invoke-Button $app 'Fechar'
 Assert-Running $app 'while editing tags'
 
-# 10d. Subtasks: add one from the pane; it sits indented under its parent, and completing the
-# parent completes it.
+# 10d. Subtasks: add one from the pane; it sits indented under its parent. Completing it leaves it
+# ticked under the parent; ticking the last checklist item then finishes the parent, and both go
+# to the Logbook.
 Select-Item (Find-Row $app 'Viagem')
 $newSubtask = Find-Named $app $Types::Edit 'Nova subtarefa'
 if (-not $newSubtask) { Fail $app 'No "Nova subtarefa" in the pane.' }
@@ -574,8 +580,16 @@ if ($child.Current.Name -notlike '*subtarefa de Viagem*') { Fail $app "The subta
 $parentCheck = Find-Named $app $Types::Button 'Concluir Viagem'
 $childCheck = Find-Named $app $Types::Button 'Concluir Bilhetes'
 if ($childCheck.Current.BoundingRectangle.X -lt $parentCheck.Current.BoundingRectangle.X + 20) { Fail $app 'The subtask is not indented under its parent.' }
-Invoke-Button $app 'Concluir Viagem'
-if (-not (Find-Named $app $Types::Button 'Reabrir Bilhetes')) { Fail $app 'Completing the parent did not complete its subtask.' }
+Invoke-Button $app 'Concluir Bilhetes'
+if (-not (Find-Named $app $Types::Button 'Reabrir Bilhetes')) { Fail $app 'The completed subtask left its open parent.' }
+if (-not (Find-Named $app $Types::Button 'Concluir Viagem')) { Fail $app 'The parent finished while a checklist item was still open.' }
+$brush = Find-All $app $Types::CheckBox -Offscreen | Where-Object { $_.Current.Name -eq 'Escova' } | Select-Object -First 1
+if (-not $brush) { Fail $app 'The row does not show the checklist item Escova.' }
+$brush.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+Start-Sleep -Milliseconds 800
+Save-Screenshot '15i2-parent-finished'
+Show-State $app 'parent finished'
+if ((Find-Row $app 'Viagem') -or (Find-Row $app 'Bilhetes')) { Fail $app 'Ticking everything did not finish the parent and move it to the Logbook.' }
 
 # 10e. Several tasks at once: with the menu folded there's room for the pane beside the list.
 # Pick two tasks (as Ctrl+click does) and complete them together, then tag them together.
@@ -593,8 +607,8 @@ Set-Value (Find-Named $app $Types::Edit 'Etiqueta para todas') 'grupo'
 Invoke-Button $app 'Juntar a todas'
 Invoke-Button $app 'Concluir as tarefas'
 Save-Screenshot '15k-two-done'
-if (-not (Find-Named $app $Types::Button 'Reabrir Praia') -or -not (Find-Named $app $Types::Button 'Reabrir Mapa')) { Fail $app 'Completing the selection did not complete both tasks.' }
-Invoke-Button $app 'Fechar a seleção'
+if ((Find-Row $app 'Praia') -or (Find-Row $app 'Mapa')) { Fail $app 'Completing the selection did not move both tasks to the Logbook.' }
+if (Find-Named $app $Types::Button 'Fechar a seleção') { Invoke-Button $app 'Fechar a seleção' }
 Invoke-Button $app 'Open Navigation'
 Assert-Running $app 'while acting on several tasks'
 
@@ -652,15 +666,15 @@ if (-not $washing -or -not $washing.IsTrashed -or $washing.ProjectId) {
 
 $trip = $items | Where-Object Title -eq 'Viagem'
 if (-not $trip -or (($trip.Checklists | ForEach-Object Title) -join ',') -ne 'Mala,Documentos' -or
-    $trip.Checklists[0].Items[0].Text -ne 'Escova' -or $trip.Checklists[0].Items[0].IsDone -or
+    $trip.Checklists[0].Items[0].Text -ne 'Escova' -or -not $trip.Checklists[0].Items[0].IsDone -or
     $trip.Checklists[1].Items[0].Text -ne 'Passaporte' -or -not $trip.Checklists[1].Items[0].IsDone) {
-    Write-Host '::error::The task''s checklists, or the item ticked on the row, were not saved.'
+    Write-Host '::error::The task''s checklists, or the items ticked on the row, were not saved.'
     exit 1
 }
 
 $tickets = $items | Where-Object Title -eq 'Bilhetes'
 if (-not $tickets -or $tickets.ParentId -ne $trip.Id -or -not $tickets.IsDone -or -not $trip.IsDone) {
-    Write-Host '::error::The subtask, or its completion with the parent, was not saved.'
+    Write-Host '::error::The subtask, or the parent finished by it, was not saved.'
     exit 1
 }
 $read = $items | Where-Object Title -eq 'Ler'
@@ -692,11 +706,12 @@ if (-not ($tagColours | Where-Object { $_.Name -eq 'lar' -and $_.Color -eq 5 }))
     exit 1
 }
 
-# 12. Start again: the completed task loads back, still in Today until the day ends, and so does the list.
+# 12. Start again: the completed task loads back in the Logbook, and the list in the menu.
 $app = Start-App
+Select-Item (Find-Nav $app 'Registo')
 Save-Screenshot '16-relaunch'
 Show-State $app 'relaunched'
-if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back.' }
+if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back into the Logbook.' }
 if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The saved list did not load back.' }
 Stop-App $app
 

@@ -10,22 +10,19 @@ public enum ViewKind { Inbox, Today, Upcoming, Anytime, Someday, Logbook, Trash,
 public sealed record TaskSection(string Key, string? Title, bool IsEvening, IReadOnlyList<TodoItem> Items);
 
 /// <summary>
-/// Which tasks each list shows, and in what sections. Each task is in exactly one "Quando" list:
-/// while open, and also on the day it was completed (struck through, like Things); from the next
-/// day on, the Logbook. A task in a list of the user's own also shows there. Trashed tasks are only
-/// in the Trash.
+/// Which tasks each list shows, and in what sections. Each task is in exactly one "Quando" list
+/// while it is open; once completed it moves to the Logbook at once. A task in a list of the user's
+/// own also shows there while open. Trashed tasks are only in the Trash.
 /// </summary>
 public static class TaskViews
 {
     public static bool IsOpen(TodoItem item) => !item.IsDone && !item.IsTrashed;
 
-    /// <summary>Shown in its "Quando" list: open, or completed today.</summary>
-    public static bool IsInLists(TodoItem item, DateOnly today) =>
-        !item.IsTrashed && (!item.IsDone || item.CompletedOn >= today);
+    /// <summary>Shown in its "Quando" list: open.</summary>
+    public static bool IsInLists(TodoItem item, DateOnly today) => IsOpen(item);
 
-    /// <summary>Completed before today. A completed task with no recorded day counts as old.</summary>
-    public static bool IsInLogbook(TodoItem item, DateOnly today) =>
-        !item.IsTrashed && item.IsDone && !(item.CompletedOn >= today);
+    /// <summary>Completed, whenever that was.</summary>
+    public static bool IsInLogbook(TodoItem item, DateOnly today) => !item.IsTrashed && item.IsDone;
 
     /// <summary>
     /// The "Quando" list a task shows in, except that a scheduled task moves to Today when its day

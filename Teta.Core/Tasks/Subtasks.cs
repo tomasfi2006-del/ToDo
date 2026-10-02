@@ -49,6 +49,29 @@ public static class Subtasks
                 child.SetDone(true, now);
     }
 
+    /// <summary>
+    /// Whether a task has things to do inside it (subtasks, checklist items) and all are done. A task
+    /// with none is never "finished" this way.
+    /// </summary>
+    public static bool AllPartsDone(IEnumerable<TodoItem> items, TodoItem task)
+    {
+        var children = ChildrenOf(items, task).Where(c => !c.IsTrashed).ToList();
+        var ticks = task.Checklists.SelectMany(c => c.Items).ToList();
+        return children.Count + ticks.Count > 0 && children.All(c => c.IsDone) && ticks.All(t => t.IsDone);
+    }
+
+    /// <summary>
+    /// Completes <paramref name="task"/> if it is open and every subtask and checklist item in it is
+    /// done. Call it when a subtask is completed (with its parent) or a checklist changes.
+    /// </summary>
+    public static bool CompleteIfFinished(IEnumerable<TodoItem> items, TodoItem? task, DateTimeOffset now)
+    {
+        if (task is not { IsDone: false, IsTrashed: false } || !AllPartsDone(items, task))
+            return false;
+        SetDone(items, task, true, now);
+        return true;
+    }
+
     /// <summary>Sends a task and its subtasks to the trash. Returns every task that went.</summary>
     public static IReadOnlyList<TodoItem> Trash(IEnumerable<TodoItem> items, TodoItem item, DateTimeOffset now)
     {
@@ -114,8 +137,9 @@ public static class Subtasks
     }
 
     /// <summary>
-    /// The tasks a view shows plus the open subtasks of the parents among them, even when their own
-    /// "Quando" puts them elsewhere (except in the Logbook and the Trash, which only show what's there).
+    /// The tasks a view shows plus the subtasks of the parents among them, even when their own
+    /// "Quando" puts them elsewhere; a completed subtask stays under its open parent, ticked. (The
+    /// Logbook and the Trash only show what's there.)
     /// These are the rows <see cref="Arrange"/> lays out, and what the tag bar counts.
     /// </summary>
     public static IReadOnlyList<TodoItem> Gather(IReadOnlyList<TodoItem> shown, IEnumerable<TodoItem> all, ViewKind view, DateOnly today)
@@ -126,7 +150,7 @@ public static class Subtasks
         var listed = list.ToHashSet();
         var parents = list.Where(i => i.ParentId is null).Select(i => i.Id).ToHashSet();
         foreach (var child in all)
-            if (child.ParentId is { } p && parents.Contains(p) && !listed.Contains(child) && TaskViews.IsInLists(child, today))
+            if (child.ParentId is { } p && parents.Contains(p) && !listed.Contains(child) && !child.IsTrashed)
             {
                 list.Add(child);
                 listed.Add(child);
@@ -147,13 +171,13 @@ public static class Subtasks
         var nested = list.Where(i => i.ParentId is { } p && ids.Contains(p)).ToHashSet();
         var roots = list.Where(i => !nested.Contains(i)).ToList();
         var under = nested.ToLookup(i => i.ParentId!.Value);
-        // Subtasks keep the order they were in (creation order).
+        // Subtasks keep their own order (dragged, or creation), wherever they were gathered from.
         var order = list.Select((item, index) => (item, index)).ToDictionary(p => p.item, p => p.index);
 
         var sections = TaskViews.Group(roots, view, today)
             .Select(s => s with
             {
-                Items = s.Items.SelectMany(i => under[i.Id].OrderBy(c => order[c]).Prepend(i)).ToList(),
+                Items = s.Items.SelectMany(i => under[i.Id].OrderBy(c => c.Order).ThenBy(c => order[c]).Prepend(i)).ToList(),
             })
             .ToList();
         return (sections, nested);

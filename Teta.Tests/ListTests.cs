@@ -26,8 +26,9 @@ public class ListTests
     }
 
     [Fact]
-    public void A_list_shows_tasks_done_today_but_not_older_ones_or_the_trash()
+    public void A_list_shows_only_its_open_tasks()
     {
+        var open = Task("aberta", WhenKind.Anytime, Casa);
         var doneToday = Task("hoje", WhenKind.Anytime, Casa);
         doneToday.SetDone(true, Now);
         var doneBefore = Task("antes", WhenKind.Anytime, Casa);
@@ -35,7 +36,7 @@ public class ListTests
         var trashed = Task("lixo", WhenKind.Anytime, Casa);
         trashed.MoveToTrash(Now);
 
-        Assert.Equal([doneToday], TaskViews.InView([doneToday, doneBefore, trashed], ViewKind.Project, Today, Casa.Id));
+        Assert.Equal([open], TaskViews.InView([open, doneToday, doneBefore, trashed], ViewKind.Project, Today, Casa.Id));
     }
 
     [Fact]

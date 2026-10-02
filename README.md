@@ -10,7 +10,7 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Guardar** automaticamente em `teta.json`.
 
 **Ronda 2, concluir, editar e apagar:**
-- **Concluir** na bolinha. A tarefa fica riscada na lista até ao fim do dia e no dia seguinte passa para o **Registo**, agrupada pelo dia em que a acabaste.
+- **Concluir** na bolinha. A tarefa passa logo para o **Registo**, agrupada pelo dia em que a acabaste; ali, a bolinha volta a abri-la. Uma tarefa fica concluída sozinha quando todas as suas subtarefas e itens de checklist estão feitos. Uma subtarefa feita fica, marcada, por baixo da principal enquanto esta estiver aberta.
 - **Editar** clicando na tarefa. Abre-se um painel à direita com os mesmos campos do criador; as alterações gravam-se sozinhas. Em janelas estreitas o painel ocupa o lugar da lista.
 - **Apagar** manda a tarefa para o **Lixo**, com "Desfazer" no aviso. No Lixo dá para **restaurar**, **apagar de vez** ou **esvaziar** tudo (com confirmação).
 - **Virar o dia**: à meia-noite, ou ao acordar o PC, o Hoje, as contagens, "Hoje/Amanhã" e os prazos atualizam-se sem reiniciar.
