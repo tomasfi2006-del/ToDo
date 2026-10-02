@@ -27,6 +27,8 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 **Ronda 4, em curso:**
 - **Várias checklists** por tarefa, cada uma com título ("Mala", "Documentos"). Ficam **abertas na linha** da tarefa, e os itens marcam-se ali mesmo, sem abrir a tarefa. No criador e no painel, "Adicionar checklist" junta outra. As tarefas antigas ficam com a sua checklist, sem título.
 - O cabeçalho fica na mesma posição em todas as listas.
+- **Etiquetas com cor**: aparecem como chips com um ponto colorido, nas linhas, no criador, no painel e na barra de filtro. No criador e no painel, a caixa "Adicionar etiqueta" sugere as que já usas, e o × de cada chip tira-a da tarefa.
+- **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
 ## Requisitos
 
@@ -62,7 +64,8 @@ Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais len
 | Tecla | O que faz |
 |---|---|
 | `Ctrl+N` | Abre o criador (ou volta ao título) |
-| `Enter` no título ou nas etiquetas do criador | Cria a tarefa e deixa o criador aberto para a seguinte |
+| `Enter` no título do criador (ou na caixa das etiquetas, vazia) | Cria a tarefa e deixa o criador aberto para a seguinte |
+| `Enter` na caixa das etiquetas | Junta a etiqueta escrita ou sugerida |
 | `Ctrl+Enter` no criador | Cria a tarefa e fecha |
 | `Esc` no criador | Fecha; o rascunho fica guardado até criares ou descartares |
 | `Esc` no painel de detalhes | Fecha o painel |
@@ -108,6 +111,7 @@ A cada push, `.github/workflows/ci.yml`:
    - cria a lista "Casa" com duas tarefas, filtra pela etiqueta `#casa` e procura "loiça";
    - elimina a lista e confirma que as tarefas foram para o Lixo;
    - cria uma tarefa com duas checklists e marca um item na própria linha;
+   - junta e tira uma etiqueta, e muda o nome e a cor de outra em "Etiquetas";
    - reinicia e confirma o que ficou guardado, listas incluídas.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.

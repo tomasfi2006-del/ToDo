@@ -11,6 +11,15 @@ public sealed class StoreData
     public int SchemaVersion { get; set; }
     public List<ProjectData>? Projects { get; set; } = [];
     public List<TodoData>? Items { get; set; } = [];
+
+    /// <summary>Tags with a colour picked. Missing before round 4.</summary>
+    public List<TagData>? Tags { get; set; }
+}
+
+public sealed class TagData
+{
+    public string? Name { get; set; }
+    public int Color { get; set; }
 }
 
 public sealed class ProjectData

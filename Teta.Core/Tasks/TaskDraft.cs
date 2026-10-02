@@ -22,7 +22,7 @@ public sealed partial class TaskDraft : ObservableObject
 
     public TaskDraft()
     {
-        Title = Notes = Tags = "";
+        Title = Notes = Tags = PendingTag = "";
     }
 
     [ObservableProperty]
@@ -34,7 +34,15 @@ public sealed partial class TaskDraft : ObservableObject
 
     /// <summary>Free text such as "#casa trabalho"; tidied by <see cref="TagText.Normalize"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TagList))]
     public partial string Tags { get; set; }
+
+    /// <summary>Each tag without the '#', for the chips.</summary>
+    public IReadOnlyList<TagLabel> TagList => TagLabel.Of(Tags);
+
+    /// <summary>What's typed in the "add tag" box and not added yet; it counts when the task is created.</summary>
+    [ObservableProperty]
+    public partial string PendingTag { get; set; }
 
     [ObservableProperty]
     public partial WhenChoice When { get; set; }
@@ -60,7 +68,7 @@ public sealed partial class TaskDraft : ObservableObject
     /// count: they follow the list on screen until something is typed.
     /// </summary>
     public bool IsDirty =>
-        HasTitle || !string.IsNullOrWhiteSpace(Notes) || !string.IsNullOrWhiteSpace(Tags) ||
+        HasTitle || !string.IsNullOrWhiteSpace(Notes) || !string.IsNullOrWhiteSpace(Tags) || !string.IsNullOrWhiteSpace(PendingTag) ||
         Date is not null || Deadline is not null || Checklists.Any(c => !c.IsEmpty);
 
     /// <summary>The first thing stopping the draft from becoming a task.</summary>
@@ -104,7 +112,7 @@ public sealed partial class TaskDraft : ObservableObject
             CreatedAt = now,
             Title = CleanTitle(Title),
             Notes = Notes.Trim(),
-            Tags = TagText.Normalize(Tags),
+            Tags = TagText.Normalize(Tags + " " + PendingTag),
             Deadline = Deadline,
         };
 
@@ -128,7 +136,7 @@ public sealed partial class TaskDraft : ObservableObject
     /// <summary>Empties every field and selects <paramref name="when"/> and the list <paramref name="projectId"/>.</summary>
     public void Clear(WhenChoice when, Guid? projectId = null)
     {
-        Title = Notes = Tags = "";
+        Title = Notes = Tags = PendingTag = "";
         Date = null;
         Deadline = null;
         Checklists.Clear();
@@ -156,6 +164,14 @@ public sealed partial class TaskDraft : ObservableObject
     {
         if (value is not null && When == WhenChoice.Inbox)
             When = WhenChoice.Anytime;
+    }
+
+    /// <summary>Adds what's in the "add tag" box as a tag, and empties the box.</summary>
+    public void AddPendingTag()
+    {
+        if (TagText.Split(PendingTag).Count > 0)
+            Tags = TagText.Add(Tags, PendingTag);
+        PendingTag = "";
     }
 
     // A pasted title can carry line breaks; a title is one line.

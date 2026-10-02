@@ -180,6 +180,15 @@ function Find-SearchBox([System.Diagnostics.Process] $p) {
         Select-Object -First 1
 }
 
+# A drop-down button opens its menu by expanding rather than by being invoked.
+function Open-DropDown([System.Diagnostics.Process] $p, [string] $name) {
+    $button = Find-All $p $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+    if (-not $button) { Fail $p "No button '$name'." }
+    try { $button.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() }
+    catch { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    Start-Sleep -Milliseconds 800
+}
+
 # Invokes an element, or clicks the middle of it if it can't be invoked.
 function Invoke-Element([System.Diagnostics.Process] $p, $element) {
     try {
@@ -462,6 +471,40 @@ $passport.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).
 Start-Sleep -Milliseconds 800
 if (-not (Find-Row $app 'Viagem')) { Fail $app 'Ticking an item on the row changed the list.' }
 
+# 10c. Tags: the box suggests tags in use; a new tag shows as a chip with × on the task;
+# "Etiquetas" in the menu renames and recolours a tag on every task.
+Invoke-Button $app 'Nova tarefa'
+Set-Value (Find-Named $app $Types::Edit 'Título da tarefa') 'Praia'
+$tagBox = Find-Fields $app 'Etiquetas' | Select-Object -First 1
+if (-not $tagBox) { Fail $app 'No tag box in the composer.' }
+Set-Value $tagBox 'ca'
+Start-Sleep -Milliseconds 800
+Save-Screenshot '15d-tag-suggestions'
+if (Find-All $app $Types::ListItem -Offscreen | Where-Object { $_.Current.Name -eq 'casa' }) { Write-Host 'The tag box suggests #casa.' }
+else { Write-Host '::warning::No suggestion for "ca" showed (the text may not count as typing here).' }
+Set-Value $tagBox 'ferias'
+Invoke-Button $app 'Criar tarefa'
+if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq '#ferias' })) { Fail $app 'The new tag does not show on the row.' }
+Select-Item (Find-Row $app 'Praia')
+Save-Screenshot '15e-tag-chips'
+Invoke-Button $app 'Tirar #ferias'
+if (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq '#ferias' }) { Fail $app 'The × did not take the tag off.' }
+Invoke-Button $app 'Fechar'
+
+Invoke-Element $app (Find-Nav $app 'Etiquetas')
+Start-Sleep -Milliseconds 500
+Save-Screenshot '15f-tags-dialog'
+Show-State $app 'tags dialog'
+$name = Find-Named $app $Types::Edit 'Nome de #casa'
+if (-not $name) { Fail $app 'The tags dialog does not list #casa.' }
+Set-Value $name 'lar'
+Invoke-Button $app 'Guardar o nome de #casa'
+Open-DropDown $app 'Cor de #lar'
+Invoke-MenuItem $app 'Azul'
+Save-Screenshot '15g-tag-renamed'
+Invoke-Button $app 'Fechar'
+Assert-Running $app 'while editing tags'
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -497,6 +540,21 @@ if (-not $trip -or (($trip.Checklists | ForEach-Object Title) -join ',') -ne 'Ma
     $trip.Checklists[0].Items[0].Text -ne 'Escova' -or $trip.Checklists[0].Items[0].IsDone -or
     $trip.Checklists[1].Items[0].Text -ne 'Passaporte' -or -not $trip.Checklists[1].Items[0].IsDone) {
     Write-Host '::error::The task''s checklists, or the item ticked on the row, were not saved.'
+    exit 1
+}
+
+$beach = $items | Where-Object Title -eq 'Praia'
+if (-not $beach -or $beach.Tags) {
+    Write-Host '::error::The tag taken off with × was saved.'
+    exit 1
+}
+if (($items | Where-Object Title -eq 'Lavar loica').Tags -ne '#lar') {
+    Write-Host '::error::Renaming #casa to #lar did not reach the tasks.'
+    exit 1
+}
+$tagColours = @(($json | ConvertFrom-Json).Tags)
+if (-not ($tagColours | Where-Object { $_.Name -eq 'lar' -and $_.Color -eq 5 })) {
+    Write-Host '::error::The colour picked for #lar was not saved.'
     exit 1
 }
 

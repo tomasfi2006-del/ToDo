@@ -27,6 +27,9 @@ public sealed record LoadResult(LoadStatus Status, IReadOnlyList<TodoItem> Items
 {
     /// <summary>The user's own lists.</summary>
     public IReadOnlyList<Project> Projects { get; init; } = [];
+
+    /// <summary>The tags that have a colour picked.</summary>
+    public IReadOnlyList<TagInfo> Tags { get; init; } = [];
 }
 
 public enum SaveResult { Saved, Skipped, Failed }
@@ -84,18 +87,20 @@ public sealed class TodoRepository
             return SetAside();
 
         var projects = FromData(data.Projects ?? []);
+        var tags = FromData(data.Tags ?? []);
         var items = FromData(data.Items ?? [], projects.Select(p => p.Id).ToHashSet());
         if (data.SchemaVersion > SchemaVersion)
         {
             IsReadOnly = true;
-            return new(LoadStatus.NewerVersion, items) { Projects = projects };
+            return new(LoadStatus.NewerVersion, items) { Projects = projects, Tags = tags };
         }
-        return new(LoadStatus.Loaded, items) { Projects = projects };
+        return new(LoadStatus.Loaded, items) { Projects = projects, Tags = tags };
     }
 
     /// <summary>Copies what to save. Call it on the thread that changes the items and lists.</summary>
-    public StoreData Snapshot(IEnumerable<TodoItem> items, IEnumerable<Project> projects) => new()
+    public StoreData Snapshot(IEnumerable<TodoItem> items, IEnumerable<Project> projects, IEnumerable<TagInfo>? tags = null) => new()
     {
+        Tags = tags?.Select(t => new TagData { Name = t.Name, Color = t.Color }).ToList() is { Count: > 0 } list ? list : null,
         SchemaVersion = SchemaVersion,
         Projects = projects.Select(p => new ProjectData { Id = p.Id, Name = p.Name, CreatedAt = p.CreatedAt }).ToList(),
         Items = items.Select(ToData).ToList(),
@@ -195,6 +200,19 @@ public sealed class TodoRepository
             });
         }
         return projects;
+    }
+
+    // Nameless entries go; a tag listed twice keeps its first colour.
+    private static List<TagInfo> FromData(List<TagData> data)
+    {
+        var tags = new List<TagInfo>();
+        foreach (var d in data)
+        {
+            if (d is null || TagText.Clean(d.Name ?? "") is not { Length: > 0 } name || TagOps.Find(tags, name) is not null)
+                continue;
+            tags.Add(new TagInfo(name, TagColors.Clamp(d.Color)));
+        }
+        return tags;
     }
 
     private static List<TodoItem> FromData(List<TodoData> data, HashSet<Guid> projects)

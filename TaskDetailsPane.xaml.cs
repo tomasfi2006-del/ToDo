@@ -77,11 +77,40 @@ public sealed partial class TaskDetailsPane : UserControl
         }
     }
 
-    private void Tags_LostFocus(object sender, RoutedEventArgs e)
+    private void TagBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        if (Item is not { } item)
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            sender.ItemsSource = TagOps.Suggest(ViewModel.AllTags(), sender.Text, Item?.Tags ?? "");
+    }
+
+    private void TagBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
+        AddTag(args.ChosenSuggestion as string ?? sender.Text);
+
+    // Leaving the box keeps what was typed, as a tag.
+    private void TagBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        // Picking a suggestion moves the focus into the list for a moment: that isn't leaving.
+        if (TagBox.IsSuggestionListOpen)
             return;
-        item.Tags = TagText.Normalize(item.Tags);
+        AddTag(TagBox.Text);
+    }
+
+    private void AddTag(string typed)
+    {
+        if (Item is { } item && TagText.Split(typed).Count > 0)
+        {
+            item.Tags = TagText.Add(item.Tags, typed);
+            ViewModel.TagsEdited();
+        }
+        TagBox.Text = "";
+        TagBox.ItemsSource = null;
+    }
+
+    private void RemoveTag_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not TagLabel tag || Item is not { } item)
+            return;
+        item.Tags = TagText.Remove(item.Tags, tag.Name);
         ViewModel.TagsEdited();
     }
 

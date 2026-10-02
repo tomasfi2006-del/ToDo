@@ -56,6 +56,12 @@ public sealed class TodoStore
     /// <summary>The user's own lists, in the order they were made. Change them through the methods below.</summary>
     public ObservableCollection<Project> Projects { get; } = [];
 
+    /// <summary>The tags with a colour picked. Change them through the methods below.</summary>
+    public List<TagInfo> TagInfos { get; } = [];
+
+    /// <summary>A tag was renamed, recoloured or deleted.</summary>
+    public event EventHandler? TagsChanged;
+
     /// <summary>Completes once the data file has been read, or found missing or damaged. Never faults.</summary>
     public Task Ready { get; }
 
@@ -131,6 +137,32 @@ public sealed class TodoStore
         ItemsRemoved?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>The colour of a tag, one of <see cref="TagColors.Count"/>.</summary>
+    public int ColorOf(string tag) => TagOps.ColorOf(TagInfos, tag);
+
+    public void SetTagColor(string tag, int color)
+    {
+        TagOps.SetColor(TagInfos, tag, color);
+        ScheduleSave();
+        TagsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Renames a tag on every task (merging it into one that already has the name).</summary>
+    public void RenameTag(string tag, string name)
+    {
+        TagOps.Rename(_items, TagInfos, tag, name);
+        ScheduleSave();
+        TagsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Takes a tag off every task.</summary>
+    public void DeleteTag(string tag)
+    {
+        TagOps.Delete(_items, TagInfos, tag);
+        ScheduleSave();
+        TagsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Writes pending changes and waits for the disk. Call on exit.</summary>
     public void Flush()
     {
@@ -160,6 +192,7 @@ public sealed class TodoStore
             result = new LoadResult(LoadStatus.Unreadable, []);
         }
 
+        TagInfos.AddRange(result.Tags);
         foreach (var project in result.Projects)
         {
             project.PropertyChanged += OnProjectPropertyChanged;
@@ -215,7 +248,7 @@ public sealed class TodoStore
         _unsaved = false;
 
         // Copying is cheap and must happen here, where the items change; the disk work isn't.
-        var snapshot = _repository.Snapshot(_items, Projects);
+        var snapshot = _repository.Snapshot(_items, Projects, TagInfos);
         _writes = _writes.ContinueWith(_ =>
         {
             SaveResult result;

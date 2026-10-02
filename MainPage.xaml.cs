@@ -95,6 +95,8 @@ public sealed partial class MainPage : Page
     {
         if (ReferenceEquals(args.InvokedItemContainer, NewListItem))
             _ = NewListAsync(open: true);
+        else if (ReferenceEquals(args.InvokedItemContainer, TagsItem))
+            _ = Dialogs.ShowAsync(new TagsDialog(ViewModel) { XamlRoot = XamlRoot });
         // Picking the list that's still selected under the search results goes back to it.
         else if (ViewModel.IsSearching && args.InvokedItemContainer is NavigationViewItem item && ReferenceEquals(item, Nav.SelectedItem))
             Show(item);
@@ -368,6 +370,34 @@ public sealed partial class MainPage : Page
     }
 
     private void ClearDeadline_Click(object sender, RoutedEventArgs e) => ViewModel.Composer.Draft.Deadline = null;
+
+    // The suggestions follow what's typed: tags already in use, not the ones the task has.
+    private void TagBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            sender.ItemsSource = TagOps.Suggest(ViewModel.AllTags(), sender.Text, ViewModel.Composer.Draft.Tags);
+    }
+
+    // Enter adds the tag typed (or picked); in an empty box it creates the task, as Enter does in the title.
+    private void ComposerTag_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        var draft = ViewModel.Composer.Draft;
+        if (args.ChosenSuggestion is string chosen)
+            draft.PendingTag = chosen;
+        if (string.IsNullOrWhiteSpace(draft.PendingTag))
+        {
+            CreateTask(keepOpen: true);
+            return;
+        }
+        draft.AddPendingTag();
+        sender.ItemsSource = null;
+    }
+
+    private void RemoveTag_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TagLabel tag)
+            ViewModel.Composer.Draft.Tags = TagText.Remove(ViewModel.Composer.Draft.Tags, tag.Name);
+    }
 
     private void ComposerListMenu_Opening(object sender, object e) =>
         ListMenu.Fill(

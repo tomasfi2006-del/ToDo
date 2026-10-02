@@ -61,6 +61,8 @@ public sealed partial class MainViewModel : ObservableObject
         Store.ItemsRemoved += (_, _) => Refresh(reset: false);
         Store.SaveStateChanged += (_, _) => DescribeStatus();
         Store.Projects.CollectionChanged += OnProjectsChanged;
+        // Chips are drawn with the tags' colours and names: draw the rows again.
+        Store.TagsChanged += (_, _) => Refresh(reset: true);
         SyncLists();
 
         // Checked every minute rather than timed for midnight, so waking from sleep is caught too.
@@ -297,6 +299,24 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>The tags of a task were edited: the bar and the filter follow.</summary>
     public void TagsEdited() => QueueRefresh();
+
+    /// <summary>Every tag in use, most used first, for suggestions.</summary>
+    public IReadOnlyList<string> AllTags() => TaskViews.TagsIn(Store.Items);
+
+    /// <summary>Every tag in use with how many tasks have it, for "Gerir etiquetas".</summary>
+    public IReadOnlyList<(string Name, int Count)> TagUsage() => TagOps.Usage(Store.Items);
+
+    public void RenameTag(string tag, string name)
+    {
+        // The filter follows its tag to the new name.
+        if (_activeTag is { } active && SameTag(active, tag))
+            _activeTag = name.Trim().TrimStart('#');
+        Store.RenameTag(tag, name);
+    }
+
+    public void SetTagColor(string tag, int color) => Store.SetTagColor(tag, color);
+
+    public void DeleteTag(string tag) => Store.DeleteTag(tag);
 
     /// <summary>Searches straight away, without waiting for typing to stop (Enter in the box).</summary>
     public void SearchNow()

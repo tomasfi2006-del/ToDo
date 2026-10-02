@@ -51,7 +51,7 @@ public partial class TodoItem : ObservableObject
 
     /// <summary>Space-separated and each starting with '#', e.g. "#casa #trabalho".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTags), nameof(HasDetails))]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(HasDetails), nameof(TagList))]
     public partial string Tags { get; set; }
 
     [ObservableProperty]
@@ -82,6 +82,9 @@ public partial class TodoItem : ObservableObject
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Sem título" : Title;
     public bool HasNotes => !string.IsNullOrWhiteSpace(Notes);
     public bool HasTags => !string.IsNullOrWhiteSpace(Tags);
+
+    /// <summary>Each tag without the '#', for the chips.</summary>
+    public IReadOnlyList<TagLabel> TagList => TagLabel.Of(Tags);
     public bool HasChecklist => Checklists.Count > 0;
 
     /// <summary>Anything for the row's second line: notes or tags. Checklists have their own block.</summary>

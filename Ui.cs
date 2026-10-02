@@ -30,6 +30,32 @@ public static class Ui
 
     public static bool Either(bool a, bool b) => a || b;
 
+    // The tag colours: mid tones that read on light and dark backgrounds alike.
+    private static readonly Windows.UI.Color[] TagPalette =
+    [
+        Windows.UI.Color.FromArgb(255, 0xE5, 0x48, 0x4D), // vermelho
+        Windows.UI.Color.FromArgb(255, 0xF7, 0x6B, 0x15), // laranja
+        Windows.UI.Color.FromArgb(255, 0xE2, 0xA3, 0x1B), // amarelo
+        Windows.UI.Color.FromArgb(255, 0x30, 0xA4, 0x6C), // verde
+        Windows.UI.Color.FromArgb(255, 0x12, 0xA5, 0x94), // turquesa
+        Windows.UI.Color.FromArgb(255, 0x00, 0x90, 0xFF), // azul
+        Windows.UI.Color.FromArgb(255, 0x8E, 0x4E, 0xC6), // roxo
+        Windows.UI.Color.FromArgb(255, 0xD6, 0x40, 0x9F), // rosa
+    ];
+
+    private static readonly SolidColorBrush[] TagBrushes = TagPalette.Select(c => new SolidColorBrush(c)).ToArray();
+
+    /// <summary>The names of the tag colours, in the order of <see cref="ColorBrush"/>.</summary>
+    public static readonly string[] TagColorNames = ["Vermelho", "Laranja", "Amarelo", "Verde", "Turquesa", "Azul", "Roxo", "Rosa"];
+
+    public static SolidColorBrush ColorBrush(int color) => TagBrushes[TagColors.Clamp(color)];
+
+    /// <summary>The colour of a tag's dot.</summary>
+    public static SolidColorBrush TagBrush(string name) => ColorBrush(App.Store.ColorOf(name));
+
+    /// <summary>What a screen reader says for a tag's × button.</summary>
+    public static string RemoveTagName(string text) => $"Tirar {text}";
+
     /// <summary>The nearest element above <paramref name="element"/> that matches, if any.</summary>
     public static DependencyObject? FindAncestor(DependencyObject element, Func<DependencyObject, bool> match)
     {
