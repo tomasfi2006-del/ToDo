@@ -1,7 +1,9 @@
 #Requires -Version 7
 <#
-  Starts the unpackaged app, creates a task with the keyboard, restarts it and checks
-  the task was saved. Takes screenshots along the way. Fails if the app crashes.
+  Starts the unpackaged app, creates a task with the keyboard, restarts it and checks the
+  task was saved and loads back. Along the way it prints what UI Automation sees (fields,
+  rows, buttons and where they are), fails if rows overlap the composer or each other,
+  and takes screenshots. Fails if the app crashes.
 #>
 param(
     [Parameter(Mandatory)] [string] $Exe,
@@ -9,7 +11,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Smoke -Name Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+$UIA = [System.Windows.Automation.AutomationElement]
+$Types = [System.Windows.Automation.ControlType]
 
 $dataDir = Join-Path $env:LOCALAPPDATA 'Teta'
 $dataFile = Join-Path $dataDir 'teta.json'
@@ -67,9 +72,60 @@ function Start-App {
     return $p
 }
 
+function Find-All([System.Diagnostics.Process] $p, $type) {
+    $root = $UIA::FromHandle($p.MainWindowHandle)
+    $condition = [System.Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $type)
+    @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition) | Where-Object { -not $_.Current.IsOffscreen })
+}
+
+function Find-Named([System.Diagnostics.Process] $p, $type, [string] $name) {
+    Find-All $p $type | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+}
+
+function Get-Value($element) {
+    try { $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { '' }
+}
+
+function Format-Rect($element) {
+    $r = $element.Current.BoundingRectangle
+    '{0},{1} {2}x{3}' -f [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
+}
+
+# What a person would see: text fields (with value and focus), list rows and buttons.
+function Show-State([System.Diagnostics.Process] $p, [string] $label) {
+    Write-Host "--- $label"
+    foreach ($e in Find-All $p $Types::Edit) {
+        Write-Host ("  field  '{0}' = '{1}'{2} at {3}" -f $e.Current.Name, (Get-Value $e), ($(if ($e.Current.HasKeyboardFocus) { ' [focus]' } else { '' })), (Format-Rect $e))
+    }
+    foreach ($e in Find-All $p $Types::ListItem) {
+        Write-Host ("  row    '{0}' at {1}" -f $e.Current.Name, (Format-Rect $e))
+    }
+    foreach ($e in Find-All $p $Types::Button) {
+        if ($e.Current.Name) { Write-Host ("  button '{0}' enabled={1} at {2}" -f $e.Current.Name, $e.Current.IsEnabled, (Format-Rect $e)) }
+    }
+}
+
+# Rows must not overlap each other, the composer's fields or its buttons.
+function Test-Overlaps([System.Diagnostics.Process] $p, [string] $label) {
+    $rows = Find-All $p $Types::ListItem
+    $others = @(Find-All $p $Types::Edit) + @(Find-All $p $Types::Button | Where-Object { $_.Current.Name })
+    $found = 0
+    for ($i = 0; $i -lt $rows.Count; $i++) {
+        $a = $rows[$i].Current.BoundingRectangle
+        foreach ($b in @($rows | Select-Object -Skip ($i + 1)) + $others) {
+            $r = [System.Windows.Rect]::Intersect($a, $b.Current.BoundingRectangle)
+            if (-not $r.IsEmpty -and $r.Width -gt 1 -and $r.Height -gt 1) {
+                Write-Host "::error::$label - '$($rows[$i].Current.Name)' overlaps '$($b.Current.Name)'."
+                $found++
+            }
+        }
+    }
+    if ($found -eq 0) { Write-Host "$label - no overlaps among $($rows.Count) rows and $($others.Count) controls." }
+    $script:overlaps += $found
+}
+
 function Send-Keys([System.Diagnostics.Process] $p, [string] $keys) {
-    $shell = New-Object -ComObject WScript.Shell
-    [void] $shell.AppActivate($p.Id)
+    [void] [Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
     Start-Sleep -Milliseconds 300
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     Start-Sleep -Milliseconds 700
@@ -83,23 +139,55 @@ function Stop-App([System.Diagnostics.Process] $p) {
     }
 }
 
+function Assert-Running([System.Diagnostics.Process] $p, [string] $step) {
+    if ($p.HasExited) {
+        Write-Host "::error::The app exited $step."
+        Show-CrashInfo
+        exit 1
+    }
+}
+
+$script:overlaps = 0
+
 # 1. Startup.
 $app = Start-App
 Save-Screenshot '01-start'
+Show-State $app 'started'
 
-# 2. Create a task with the keyboard: Ctrl+N, type, Enter, Esc.
+# 2. Create a task with the keyboard: Ctrl+N, type, Enter (creates, composer stays), Esc.
 Send-Keys $app '^n'
 Send-Keys $app 'Comprar pao'
 Save-Screenshot '02-typing'
+Show-State $app 'after Ctrl+N and typing'
 Send-Keys $app '{ENTER}'
 Save-Screenshot '03-created'
+Show-State $app 'after Enter'
+Test-Overlaps $app 'Composer open'
 Send-Keys $app '{ESC}'
 Save-Screenshot '04-list'
+Show-State $app 'after Esc'
+Test-Overlaps $app 'Composer closed'
+Assert-Running $app 'while creating a task'
 
-if ($app.HasExited) {
-    Write-Host '::error::The app exited while creating a task.'
-    Show-CrashInfo
-    exit 1
+# The runner's desktop doesn't always take synthetic keys; if they didn't arrive, drive the
+# same controls through UI Automation so creating and saving are still checked.
+$created = @(Find-All $app $Types::ListItem | Where-Object { $_.Current.Name -like 'Comprar pao*' }).Count -gt 0
+if (-not $created) {
+    Write-Host '::warning::The keyboard didn''t create the task here; trying the buttons through UI Automation.'
+    $new = Find-Named $app $Types::Button 'Nova tarefa'
+    $new.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 800
+    $title = Find-Named $app $Types::Edit 'Título da tarefa'
+    $title.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Comprar pao')
+    Start-Sleep -Milliseconds 500
+    Show-State $app 'composer through UI Automation'
+    Test-Overlaps $app 'Composer open (UI Automation)'
+    $create = Find-Named $app $Types::Button 'Criar tarefa'
+    $create.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 800
+    Save-Screenshot '04b-created-uia'
+    Show-State $app 'after Criar tarefa'
+    Assert-Running $app 'while creating a task through UI Automation'
 }
 
 # 3. Close it and check that the task reached the data file.
@@ -119,6 +207,16 @@ Write-Host "Saved: $json"
 # 4. Start again: the saved task must load back.
 $app = Start-App
 Save-Screenshot '05-relaunch'
+Show-State $app 'relaunched'
+if (@(Find-All $app $Types::ListItem | Where-Object { $_.Current.Name -like 'Comprar pao*' }).Count -eq 0) {
+    Write-Host '::error::The saved task did not load back.'
+    Stop-App $app
+    exit 1
+}
 Stop-App $app
 
+if ($script:overlaps -gt 0) {
+    Write-Host "::error::$($script:overlaps) overlapping element(s)."
+    exit 1
+}
 Write-Host 'Smoke run passed.'
