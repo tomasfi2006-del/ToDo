@@ -58,7 +58,8 @@
             </Grid>
         </DataTemplate>
 
-        <!-- A task row: the circle completes it, the rest opens it in the details pane. -->
+        <!-- A task row: the circle completes it, the rest opens it in the details pane.
+             The second line names its list, if it has one. -->
         <DataTemplate x:Key="TaskTemplate" x:DataType="m:TodoItem">
             <Grid Padding="10,9" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
@@ -95,9 +96,129 @@
                         TextTrimming="CharacterEllipsis" />
                     <StackPanel
                         x:Name="Details"
-                        x:Load="{x:Bind HasDetails, Mode=OneWay}"
+                        x:Load="{x:Bind local:Ui.Either(HasDetails, HasProject), Mode=OneWay}"
                         Orientation="Horizontal"
                         Spacing="10">
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="5"
+                            Visibility="{x:Bind local:Ui.Visible(HasProject), Mode=OneWay}">
+                            <FontIcon
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Glyph="&#xE8FD;" />
+                            <TextBlock
+                                MaxWidth="200"
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Text="{x:Bind ProjectName, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <FontIcon
+                            FontSize="11"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Glyph="&#xE8A5;"
+                            Visibility="{x:Bind local:Ui.Visible(HasNotes), Mode=OneWay}" />
+                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasChecklist), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE9D5;" />
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind ChecklistSummary, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock
+                            MaxWidth="260"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Text="{x:Bind Tags, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="{x:Bind local:Ui.Visible(HasTags), Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel
+                    x:Name="DeadlinePanel"
+                    Grid.Column="2"
+                    x:Load="{x:Bind HasDeadline, Mode=OneWay}"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="4">
+                    <FontIcon
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Glyph="&#xE7C1;" />
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind DeadlineText, Mode=OneWay}"
+                        Visibility="{x:Bind local:Ui.Collapsed(IsDeadlineDue), Mode=OneWay}" />
+                    <TextBlock
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Text="{x:Bind DeadlineText, Mode=OneWay}"
+                        Visibility="{x:Bind local:Ui.Visible(IsDeadlineDue), Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- The same row in one of the user's lists: instead of the list, it says when (Hoje, a day). -->
+        <DataTemplate x:Key="ListTaskTemplate" x:DataType="m:TodoItem">
+            <Grid Padding="10,9" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button
+                    VerticalAlignment="Top"
+                    AutomationProperties.Name="{x:Bind local:Ui.CheckName(DisplayTitle, IsDone), Mode=OneWay}"
+                    Click="Check_Click"
+                    IsEnabled="{x:Bind local:Ui.Not(IsTrashed), Mode=OneWay}"
+                    Style="{StaticResource CheckButton}"
+                    ToolTipService.ToolTip="{x:Bind local:Ui.CheckTip(IsDone), Mode=OneWay}">
+                    <Grid Width="18" Height="18">
+                        <Ellipse Style="{StaticResource CheckCircle}" Visibility="{x:Bind local:Ui.Collapsed(IsDone), Mode=OneWay}" />
+                        <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind local:Ui.Visible(IsDone), Mode=OneWay}" />
+                        <FontIcon
+                            FontSize="10"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                            Glyph="&#xE73E;"
+                            Visibility="{x:Bind local:Ui.Visible(IsDone), Mode=OneWay}" />
+                    </Grid>
+                </Button>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock
+                        FontSize="14"
+                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                        Text="{x:Bind DisplayTitle, Mode=OneWay}"
+                        TextDecorations="{x:Bind local:Ui.Strike(IsDone), Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <StackPanel
+                        x:Name="Details"
+                        x:Load="{x:Bind local:Ui.Either(HasDetails, HasWhenText), Mode=OneWay}"
+                        Orientation="Horizontal"
+                        Spacing="10">
+                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasWhenText), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="{x:Bind local:Ui.WhenGlyph(When, IsEvening), Mode=OneWay}" />
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind WhenText, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
                         <FontIcon
                             FontSize="11"
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
@@ -187,7 +308,25 @@
         <local:RowTemplateSelector
             x:Key="RowSelector"
             Header="{StaticResource HeaderTemplate}"
+            ListTask="{StaticResource ListTaskTemplate}"
             Task="{StaticResource TaskTemplate}" />
+
+        <!-- A list in the side menu (the items are made in MainPage.Lists.cs): name and progress. -->
+        <DataTemplate x:Key="ListNavTemplate" x:DataType="vm:ListEntry">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="0,0,4,0"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="{x:Bind Progress, Mode=OneWay}" />
+            </Grid>
+        </DataTemplate>
     </Page.Resources>
 
     <NavigationView
@@ -197,6 +336,7 @@
         IsSettingsVisible="False"
         IsTitleBarAutoPaddingEnabled="False"
         OpenPaneLength="240"
+        ItemInvoked="Nav_ItemInvoked"
         PaneDisplayMode="Auto"
         SelectionChanged="Nav_SelectionChanged">
         <!-- The header icon takes the list's colour; as theme resources, it follows theme changes. -->
@@ -235,6 +375,16 @@
                 <VisualState x:Name="Trash">
                     <VisualState.Setters>
                         <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Project">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Search">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -289,22 +439,22 @@
                     <FontIcon Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE74D;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
-            <NavigationViewItemSeparator />
-            <NavigationViewItemHeader Content="Listas" />
+            <!-- The user's lists go below the header; both hide while there are none. -->
+            <NavigationViewItemSeparator x:Name="ListsSeparator" Visibility="Collapsed" />
+            <NavigationViewItemHeader x:Name="ListsHeader" Content="Listas" Visibility="Collapsed" />
         </NavigationView.MenuItems>
 
-        <!-- Lists come back in a later round. -->
-        <NavigationView.PaneFooter>
-            <Button
-                Margin="8,4,8,8"
-                IsEnabled="False"
-                Style="{StaticResource GhostButton}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="12" Glyph="&#xE710;" />
-                    <TextBlock Text="Nova lista" />
-                </StackPanel>
-            </Button>
-        </NavigationView.PaneFooter>
+        <NavigationView.FooterMenuItems>
+            <NavigationViewItem
+                x:Name="NewListItem"
+                Content="Nova lista"
+                SelectsOnInvoked="False"
+                ToolTipService.ToolTip="Nova lista">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE710;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.FooterMenuItems>
 
         <!-- The list, and the details pane beside it (or in its place when there isn't room for both:
              see MainPage.UpdateLayout). The pane is added in code the first time it's needed. -->
@@ -317,14 +467,16 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Header: icon, title and date or count, and the button that opens the composer. -->
+                <!-- Header: icon, title and date or count, the list's actions and the button that opens the composer. -->
                 <Grid Margin="10,0,10,12" ColumnSpacing="14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <FontIcon
@@ -346,21 +498,44 @@
                             Visibility="{x:Bind local:Ui.VisibleIf(ViewModel.Subtitle), Mode=OneWay}" />
                     </StackPanel>
                     <Button
-                        x:Name="NewTaskButton"
                         Grid.Column="2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Ações da lista"
+                        Style="{StaticResource GhostButton}"
+                        ToolTipService.ToolTip="Ações da lista"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.IsProjectView), Mode=OneWay}">
+                        <FontIcon FontSize="16" Glyph="&#xE712;" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Click="RenameCurrentList_Click" Text="Mudar o nome">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AC;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="DeleteCurrentList_Click" Text="Eliminar lista">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button
+                        x:Name="NewTaskButton"
+                        Grid.Column="3"
                         VerticalAlignment="Center"
                         AutomationProperties.Name="Nova tarefa"
                         Click="NewTask_Click"
                         Style="{StaticResource AccentButtonStyle}"
                         ToolTipService.ToolTip="Nova tarefa (Ctrl+N)"
-                        Visibility="{x:Bind local:Ui.Collapsed(ViewModel.IsTrashView), Mode=OneWay}">
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.CanAddTasks), Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon FontSize="12" Glyph="&#xE710;" />
                             <TextBlock Text="Nova tarefa" />
                         </StackPanel>
                     </Button>
                     <Button
-                        Grid.Column="2"
+                        Grid.Column="3"
                         VerticalAlignment="Center"
                         AutomationProperties.Name="Esvaziar lixo"
                         Click="EmptyTrash_Click"
@@ -373,8 +548,43 @@
                     </Button>
                 </Grid>
 
+                <!-- The tags in the list: one line that scrolls sideways, in the flow above the rows.
+                     The bottom padding keeps the chips clear of the scroll bar. -->
+                <ScrollViewer
+                    Grid.Row="1"
+                    Margin="10,0,10,4"
+                    HorizontalScrollBarVisibility="Auto"
+                    HorizontalScrollMode="Enabled"
+                    VerticalScrollBarVisibility="Disabled"
+                    VerticalScrollMode="Disabled"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.HasTags), Mode=OneWay}">
+                    <ItemsControl
+                        Padding="0,0,0,10"
+                        AutomationProperties.Name="Filtrar por etiqueta"
+                        IsTabStop="False"
+                        ItemsSource="{x:Bind ViewModel.Tags}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TagChip">
+                                <ToggleButton
+                                    AutomationProperties.Name="{x:Bind Label}"
+                                    Checked="TagChip_Toggled"
+                                    Content="{x:Bind Label}"
+                                    IsChecked="{x:Bind IsActive, Mode=OneWay}"
+                                    Style="{StaticResource TagChip}"
+                                    ToolTipService.ToolTip="Mostrar só as tarefas com esta etiqueta"
+                                    Unchecked="TagChip_Toggled" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
                 <!-- Messages sit in the flow, above the list, never on top of it. -->
-                <StackPanel Grid.Row="1" Margin="10,0,10,0">
+                <StackPanel Grid.Row="2" Margin="10,0,10,0">
                     <InfoBar
                         Margin="0,0,0,8"
                         IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}"
@@ -386,14 +596,17 @@
                         Message="{x:Bind ViewModel.Notice, Mode=OneWay}"
                         Severity="Success">
                         <InfoBar.ActionButton>
-                            <Button Click="NoticeAction_Click" Content="{x:Bind ViewModel.NoticeActionLabel, Mode=OneWay}" />
+                            <Button
+                                Click="NoticeAction_Click"
+                                Content="{x:Bind ViewModel.NoticeActionLabel, Mode=OneWay}"
+                                Visibility="{x:Bind local:Ui.VisibleIf(ViewModel.NoticeActionLabel), Mode=OneWay}" />
                         </InfoBar.ActionButton>
                     </InfoBar>
                 </StackPanel>
 
                 <ListView
                     x:Name="TaskList"
-                    Grid.Row="2"
+                    Grid.Row="3"
                     ContainerContentChanging="TaskList_ContainerContentChanging"
                     ItemContainerStyle="{StaticResource RowStyle}"
                     ItemTemplateSelector="{StaticResource RowSelector}"
@@ -463,6 +676,22 @@
                                                 Style="{StaticResource BareTextBox}"
                                                 Text="{x:Bind ViewModel.Composer.Draft.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                 TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Caption}" Text="LISTA" />
+                                            <DropDownButton AutomationProperties.Name="Lista">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <FontIcon FontSize="13" Glyph="&#xE8FD;" />
+                                                    <TextBlock
+                                                        MaxWidth="260"
+                                                        Text="{x:Bind ViewModel.Composer.ProjectLabel, Mode=OneWay}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <DropDownButton.Flyout>
+                                                    <MenuFlyout Opening="ComposerListMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                                                </DropDownButton.Flyout>
+                                            </DropDownButton>
                                         </StackPanel>
 
                                         <StackPanel>

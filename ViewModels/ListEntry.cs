@@ -33,6 +33,9 @@ public sealed partial class ListEntry : ObservableObject
         ProgressText = Describe(done, total);
     }
 
+    // What the menu shows wherever it falls back to text.
+    public override string ToString() => Name;
+
     /// <summary>Stops following the list, once it's gone from the menu.</summary>
     public void Detach() => Project.PropertyChanged -= OnProjectChanged;
 

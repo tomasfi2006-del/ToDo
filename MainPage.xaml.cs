@@ -4,6 +4,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Teta.Models;
@@ -53,15 +54,19 @@ public sealed partial class MainPage : Page
 
         ViewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.View))
+            switch (e.PropertyName)
             {
-                ApplyViewState();
-                SyncNavSelection();
-            }
-            else if (e.PropertyName == nameof(MainViewModel.IsNoticeOpen) && ViewModel.IsNoticeOpen)
-            {
-                _noticeTimer.Stop();
-                _noticeTimer.Start();
+                case nameof(MainViewModel.View) or nameof(MainViewModel.IsSearching):
+                    ApplyViewState();
+                    SyncNavSelection();
+                    break;
+                case nameof(MainViewModel.CurrentProject):
+                    SyncNavSelection();
+                    break;
+                case nameof(MainViewModel.IsNoticeOpen) when ViewModel.IsNoticeOpen:
+                    _noticeTimer.Stop();
+                    _noticeTimer.Start();
+                    break;
             }
         };
         ViewModel.Composer.Draft.PropertyChanged += (_, e) =>
@@ -76,25 +81,64 @@ public sealed partial class MainPage : Page
         };
         ContentRoot.SizeChanged += (_, _) => ArrangePanes();
 
+        InitializeLists();
         Nav.SelectedItem = TodayItem;
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if ((args.SelectedItem as NavigationViewItem)?.Tag is string tag && Enum.TryParse<ViewKind>(tag, out var view) && view != ViewModel.View)
-            ViewModel.Navigate(view);
+        if (args.SelectedItem is NavigationViewItem item && !IsOnScreen(item))
+            Show(item);
     }
 
-    // The menu follows the list on screen when code changes it (the notice's "Ver", say).
+    private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (ReferenceEquals(args.InvokedItemContainer, NewListItem))
+            _ = NewListAsync(open: true);
+        // Picking the list that's still selected under the search results goes back to it.
+        else if (ViewModel.IsSearching && args.InvokedItemContainer is NavigationViewItem item && ReferenceEquals(item, Nav.SelectedItem))
+            Show(item);
+    }
+
+    private void Show(NavigationViewItem item)
+    {
+        switch (item.Tag)
+        {
+            case string tag when Enum.TryParse<ViewKind>(tag, out var view):
+                ViewModel.Navigate(view);
+                break;
+            case ListEntry entry:
+                ViewModel.Navigate(ViewKind.Project, entry.Project);
+                break;
+        }
+    }
+
+    // The item is the list on screen, not hidden by search results.
+    private bool IsOnScreen(NavigationViewItem item) =>
+        !ViewModel.IsSearching && ReferenceEquals(item, NavItemFor(ViewModel.View, ViewModel.CurrentProject));
+
+    private NavigationViewItem? NavItemFor(ViewKind view, Project? project)
+    {
+        if (view == ViewKind.Project)
+            return _listItems.FirstOrDefault(p => p.Key.Project == project).Value;
+        var tag = view.ToString();
+        return Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag);
+    }
+
+    // The menu follows the list on screen when code changes it (the notice's "Ver", a deleted list).
     private void SyncNavSelection()
     {
-        var tag = ViewModel.View.ToString();
-        if (Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item && !ReferenceEquals(Nav.SelectedItem, item))
+        if (NavItemFor(ViewModel.View, ViewModel.CurrentProject) is { } item && !ReferenceEquals(Nav.SelectedItem, item))
             Nav.SelectedItem = item;
     }
 
-    // One visual state per list (see ViewStates in the XAML): it colours the header icon.
-    private void ApplyViewState() => VisualStateManager.GoToState(this, ViewModel.View.ToString(), false);
+    // One visual state per list (see ViewStates in the XAML) colours the header icon. Rows in one
+    // of the user's lists say when, instead of which list; the selector must know before they change.
+    private void ApplyViewState()
+    {
+        ((RowTemplateSelector)Resources["RowSelector"]).InList = ViewModel.IsProjectView;
+        VisualStateManager.GoToState(this, ViewModel.IsSearching ? "Search" : ViewModel.View.ToString(), false);
+    }
 
     // Headers don't hover or take focus like task rows; every row gets a name for screen readers.
     private void TaskList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -152,7 +196,11 @@ public sealed partial class MainPage : Page
     {
         if (_details is null)
         {
-            _details = new TaskDetailsPane(ViewModel) { Visibility = Visibility.Collapsed };
+            _details = new TaskDetailsPane(ViewModel)
+            {
+                Visibility = Visibility.Collapsed,
+                CreateList = () => NewListAsync(open: false),
+            };
             ContentRoot.Children.Add(_details);
             ArrangePanes();
         }
@@ -178,6 +226,14 @@ public sealed partial class MainPage : Page
     {
         if ((sender as FrameworkElement)?.DataContext is TodoItem item)
             ViewModel.ToggleDone(item);
+    }
+
+    // Checked and Unchecked, so a screen reader's toggle works like a click. When the chip only
+    // follows the view model (another tag picked, the bar rebuilt), the two already agree.
+    private void TagChip_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton { DataContext: TagChip chip } button && (button.IsChecked == true) != chip.IsActive)
+            ViewModel.SelectTag(chip);
     }
 
     private async void EmptyTrash_Click(object sender, RoutedEventArgs e)
@@ -312,6 +368,14 @@ public sealed partial class MainPage : Page
     }
 
     private void ClearDeadline_Click(object sender, RoutedEventArgs e) => ViewModel.Composer.Draft.Deadline = null;
+
+    private void ComposerListMenu_Opening(object sender, object e) =>
+        ListMenu.Fill(
+            (MenuFlyout)sender,
+            ViewModel.Store.Projects,
+            ViewModel.Composer.Draft.ProjectId,
+            project => ViewModel.Composer.Draft.ProjectId = project?.Id,
+            () => NewListAsync(open: false));
 
     private void NewChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
     {

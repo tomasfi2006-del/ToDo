@@ -600,7 +600,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var query = SearchText.Trim();
             Title = "Pesquisa";
-            Glyph = "";
+            Glyph = "\uE721";
             Subtitle = count switch
             {
                 0 => $"Nada encontrado para «{query}»",
@@ -615,14 +615,14 @@ public sealed partial class MainViewModel : ObservableObject
         // The colour comes from the page's visual state for the list (theme-aware).
         Glyph = View switch
         {
-            ViewKind.Inbox => "",
-            ViewKind.Today => "",
-            ViewKind.Upcoming => "",
-            ViewKind.Anytime => "",
-            ViewKind.Someday => "",
-            ViewKind.Logbook => "",
-            ViewKind.Project => "",
-            _ => "",
+            ViewKind.Inbox => "\uE715",
+            ViewKind.Today => "\uE735",
+            ViewKind.Upcoming => "\uE787",
+            ViewKind.Anytime => "\uE81E",
+            ViewKind.Someday => "\uE7B8",
+            ViewKind.Logbook => "\uE82D",
+            ViewKind.Project => "\uE8FD",
+            _ => "\uE74D",
         };
 
         var tally = count switch { 0 => "", 1 => "1 tarefa", _ => $"{count} tarefas" };

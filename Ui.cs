@@ -27,6 +27,15 @@ public static class Ui
 
     public static bool Not(bool value) => !value;
 
+    public static bool Either(bool a, bool b) => a || b;
+
+    /// <summary>The "Lista" button: the list's name, or "Sem lista".</summary>
+    public static string ListLabel(string? name) => string.IsNullOrEmpty(name) ? "Sem lista" : name;
+
+    /// <summary>The icon beside "Hoje", "Esta noite" or a day, on a row in one of the user's lists.</summary>
+    public static string WhenGlyph(WhenKind when, bool isEvening) =>
+        when == WhenKind.Today ? (isEvening ? "\uE708" : "\uE735") : "\uE787";
+
     /// <summary>What the round button of a task says to a screen reader.</summary>
     public static string CheckName(string title, bool done) => done ? $"Reabrir {title}" : $"Concluir {title}";
 
@@ -36,6 +45,8 @@ public static class Ui
     public static string Describe(TodoItem item)
     {
         var parts = new List<string> { item.DisplayTitle };
+        if (item.HasProject)
+            parts.Add($"lista {item.ProjectName}");
         if (item.HasDeadline)
             parts.Add($"prazo {item.DeadlineText.ToLowerInvariant()}");
         if (item.HasChecklist)
@@ -53,9 +64,54 @@ public sealed partial class RowTemplateSelector : DataTemplateSelector
 {
     public DataTemplate? Header { get; set; }
 
+    /// <summary>A task row that names its list.</summary>
     public DataTemplate? Task { get; set; }
 
-    protected override DataTemplate SelectTemplateCore(object item) => (item is GroupHeader ? Header : Task)!;
+    /// <summary>A task row in one of the user's lists, which says when instead.</summary>
+    public DataTemplate? ListTask { get; set; }
+
+    /// <summary>The rows are one of the user's lists. Set it before the rows change.</summary>
+    public bool InList { get; set; }
+
+    protected override DataTemplate SelectTemplateCore(object item) => (item is GroupHeader ? Header : InList ? ListTask : Task)!;
 
     protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
+}
+
+/// <summary>The "Lista" menu of the composer and the details pane, filled each time it opens.</summary>
+public static class ListMenu
+{
+    /// <param name="current">The list picked now, if any.</param>
+    /// <param name="choose">Called with the list picked, or null for "Sem lista".</param>
+    /// <param name="createList">Asks for a new list to pick; without it, there is no "Nova lista…".</param>
+    public static void Fill(MenuFlyout menu, IEnumerable<Project> lists, Guid? current, Action<Project?> choose, Func<Task<Project?>>? createList)
+    {
+        menu.Items.Clear();
+        menu.Items.Add(Choice("Sem lista", null, current is null, choose));
+        var first = true;
+        foreach (var project in lists)
+        {
+            if (first)
+                menu.Items.Add(new MenuFlyoutSeparator());
+            first = false;
+            menu.Items.Add(Choice(project.Name, project, project.Id == current, choose));
+        }
+        if (createList is null)
+            return;
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var create = new MenuFlyoutItem { Text = "Nova lista…", Icon = new FontIcon { Glyph = "\uE710" } };
+        create.Click += async (_, _) =>
+        {
+            if (await createList() is { } project)
+                choose(project);
+        };
+        menu.Items.Add(create);
+    }
+
+    private static RadioMenuFlyoutItem Choice(string text, Project? project, bool isChecked, Action<Project?> choose)
+    {
+        var item = new RadioMenuFlyoutItem { Text = text, GroupName = "Lista", IsChecked = isChecked };
+        item.Click += (_, _) => choose(project);
+        return item;
+    }
 }

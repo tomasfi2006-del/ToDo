@@ -22,15 +22,14 @@
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="Assets/AppIcon.ico" />
             </TitleBar.IconSource>
-            <!-- Search comes back in a later round. -->
+            <!-- Searches every list but the trash; see MainWindow.ConnectSearch. -->
             <TitleBar.Content>
                 <AutoSuggestBox
                     x:Name="SearchBox"
                     Width="320"
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="Pesquisa rápida"
-                    IsEnabled="False"
-                    PlaceholderText="Pesquisa (em breve)"
+                    AutomationProperties.Name="Pesquisa"
+                    PlaceholderText="Pesquisar (Ctrl+F)"
                     QueryIcon="Find" />
             </TitleBar.Content>
         </TitleBar>

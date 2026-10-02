@@ -29,6 +29,9 @@ public sealed partial class TaskDetailsPane : UserControl
 
     public MainViewModel ViewModel { get; }
 
+    /// <summary>Asks for a new list, from the "Lista" menu. The page sets it: it owns the dialog.</summary>
+    public Func<Task<Project?>>? CreateList { get; set; }
+
     private TodoItem? Item => ViewModel.Editor.Item;
 
     public void FocusTitle() => TitleBox.Focus(FocusState.Programmatic);
@@ -76,9 +79,14 @@ public sealed partial class TaskDetailsPane : UserControl
 
     private void Tags_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (Item is { } item)
-            item.Tags = TagText.Normalize(item.Tags);
+        if (Item is not { } item)
+            return;
+        item.Tags = TagText.Normalize(item.Tags);
+        ViewModel.TagsEdited();
     }
+
+    private void ListMenu_Opening(object sender, object e) =>
+        ListMenu.Fill((MenuFlyout)sender, ViewModel.Store.Projects, Item?.ProjectId, ViewModel.Editor.ChooseProject, CreateList);
 
     private void Close_Click(object sender, RoutedEventArgs e) => ViewModel.CloseEditor();
 
@@ -140,9 +148,12 @@ public sealed partial class TaskDetailsPane : UserControl
     }
 }
 
-/// <summary>Confirmation for things that can't be undone.</summary>
+/// <summary>Dialogs, one at a time (a second one would throw).</summary>
 public static class Dialogs
 {
+    private static bool _isOpen;
+
+    /// <summary>Confirmation for things that can't be undone. The safe answer is the default.</summary>
     public static async Task<bool> ConfirmAsync(XamlRoot root, string title, string message, string action)
     {
         var dialog = new ContentDialog
@@ -153,8 +164,24 @@ public static class Dialogs
             PrimaryButtonText = action,
             CloseButtonText = "Cancelar",
             DefaultButton = ContentDialogButton.Close,
-            Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await ShowAsync(dialog) == ContentDialogResult.Primary;
+    }
+
+    /// <summary>Shows the dialog in the app's style. Null if another one is already open.</summary>
+    public static async Task<ContentDialogResult?> ShowAsync(ContentDialog dialog)
+    {
+        if (_isOpen)
+            return null;
+        _isOpen = true;
+        try
+        {
+            dialog.Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"];
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            _isOpen = false;
+        }
     }
 }

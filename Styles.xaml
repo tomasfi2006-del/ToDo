@@ -114,6 +114,13 @@
         </Setter>
     </Style>
 
+    <!-- A tag in the bar above a list: click to show only its tasks, again to show all. -->
+    <Style x:Key="TagChip" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="Padding" Value="10,3,10,4" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
     <!-- A bare button around the round check mark of a task. -->
     <Style x:Key="CheckButton" TargetType="Button">
         <Setter Property="UseSystemFocusVisuals" Value="True" />
