@@ -49,7 +49,7 @@ public partial class TodoItem : ObservableObject
     public partial DateOnly? ScheduledDate { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDeadline), nameof(DeadlineText), nameof(IsDeadlineDue))]
+    [NotifyPropertyChangedFor(nameof(HasDeadline), nameof(DeadlineText), nameof(IsDeadlineDue), nameof(IsOverdue))]
     public partial DateOnly? Deadline { get; set; }
 
     /// <summary>Space-separated and each starting with '#', e.g. "#casa #trabalho".</summary>
@@ -58,6 +58,7 @@ public partial class TodoItem : ObservableObject
     public partial string Tags { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOverdue))]
     public partial bool IsDone { get; set; }
 
     [ObservableProperty]
@@ -182,6 +183,9 @@ public partial class TodoItem : ObservableObject
     /// <summary>The deadline is today or already past.</summary>
     public bool IsDeadlineDue => Deadline is { } d && d <= PtDates.Today();
 
+    /// <summary>The deadline has passed and the task isn't done: it counts as late.</summary>
+    public bool IsOverdue => !IsDone && !IsTrashed && Deadline is { } d && d < PtDates.Today();
+
     /// <summary>The local day it was completed, or null if it isn't (or the day was never recorded).</summary>
     public DateOnly? CompletedOn => IsDone && CompletedAt is { } c ? DateOnly.FromDateTime(c.LocalDateTime) : null;
 
@@ -211,6 +215,7 @@ public partial class TodoItem : ObservableObject
         {
             OnPropertyChanged(nameof(DeadlineText));
             OnPropertyChanged(nameof(IsDeadlineDue));
+            OnPropertyChanged(nameof(IsOverdue));
         }
         if (When == WhenKind.Upcoming)
             OnPropertyChanged(nameof(WhenText));

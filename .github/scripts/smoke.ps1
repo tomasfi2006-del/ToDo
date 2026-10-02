@@ -757,11 +757,15 @@ if (-not ($tagColours | Where-Object { $_.Name -eq 'lar' -and $_.Color -eq 5 }))
     exit 1
 }
 
-# 11b. A reminder that came due while the app was closed, two minutes ago, for "Correr".
+# 11b. While the app is closed: a reminder that came due two minutes ago for "Correr", and a
+# deadline that passed yesterday for "Regar plantas".
 $at = (Get-Date).AddMinutes(-2).ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')
 $withReminder = $json -replace '("Title":\s*"Correr")', ('$1,"Reminder":"' + $at + '"')
 if ($withReminder -eq $json) { Write-Host '::error::Could not add a reminder to "Correr" in the data file.'; exit 1 }
-Set-Content -Path $dataFile -Value $withReminder -Encoding utf8NoBOM -NoNewline
+$yesterday = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
+$withDeadline = $withReminder -replace '("Title":\s*"Regar plantas")', ('$1,"Deadline":"' + $yesterday + '"')
+if ($withDeadline -eq $withReminder) { Write-Host '::error::Could not add a deadline to "Regar plantas" in the data file.'; exit 1 }
+Set-Content -Path $dataFile -Value $withDeadline -Encoding utf8NoBOM -NoNewline
 
 # 12. Start again: the completed task loads back, still in Today until the day ends, and so does the list.
 $app = Start-App
@@ -769,6 +773,14 @@ Save-Screenshot '16-relaunch'
 Show-State $app 'relaunched'
 if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back.' }
 if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The saved list did not load back.' }
+
+# 12a0. Today opens with the late task first, under "Em atraso"; "Reagendar para hoje" clears it.
+Show-State $app 'Today with a late task'
+Save-Screenshot '16a-overdue'
+if (-not (Find-All $app $Types::Text | Where-Object { $_.Current.Name -eq 'Em atraso' })) { Fail $app 'Today has no "Em atraso" section for a task whose deadline passed.' }
+Invoke-Button $app 'Reagendar para hoje'
+if (Find-All $app $Types::Text | Where-Object { $_.Current.Name -eq 'Em atraso' }) { Fail $app '"Reagendar para hoje" did not clear the "Em atraso" section.' }
+if (-not (Find-Row $app 'Regar plantas')) { Fail $app 'The rescheduled task left Today.' }
 
 # 12a. The reminder is given on opening: the bar above the list says so, and "Abrir" opens the task.
 Start-Sleep -Seconds 2
@@ -790,6 +802,11 @@ Assert-Running $app 'when a second copy was started'
 Write-Host 'A second copy closed and left the first one running.'
 Stop-App $app
 $run = ((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object Title -eq 'Correr'
+$water = ((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object Title -eq 'Regar plantas'
+if ($water.Deadline -ne (Get-Date -Format 'yyyy-MM-dd')) {
+    Write-Host "::error::Rescheduling should have moved the deadline of 'Regar plantas' to today, found '$($water.Deadline)'."
+    exit 1
+}
 if (-not $run.RemindedAt) {
     Write-Host '::error::The reminder given was not saved as given.'
     exit 1

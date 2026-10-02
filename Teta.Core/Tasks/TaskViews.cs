@@ -42,6 +42,16 @@ public static class TaskViews
         _ => item.ProjectId is null ? ViewKind.Inbox : ViewKind.Anytime,
     };
 
+    /// <summary>
+    /// An open task whose deadline is today or past comes to Today as well as staying in its own list,
+    /// unless it is in the Inbox or "Algum dia" (not yet planned).
+    /// </summary>
+    public static bool PullsIntoToday(TodoItem item, DateOnly today) =>
+        IsOpen(item) && item.Deadline is { } d && d <= today && ViewOf(item, today) is not (ViewKind.Inbox or ViewKind.Someday or ViewKind.Today);
+
+    /// <summary>An open task whose deadline has passed: Today lists it first, under "Em atraso".</summary>
+    public static bool IsOverdue(TodoItem item, DateOnly today) => IsOpen(item) && item.Deadline is { } d && d < today;
+
     /// <summary>Whether <paramref name="view"/> shows the task; for <see cref="ViewKind.Project"/>, the list <paramref name="project"/>.</summary>
     public static bool Shows(ViewKind view, TodoItem item, DateOnly today, Guid? project = null, DateOnly? logbookDay = null) => view switch
     {
@@ -49,6 +59,7 @@ public static class TaskViews
         ViewKind.Logbook => IsInLogbook(item, today) && (logbookDay is null || item.CompletedOn == logbookDay),
         ViewKind.Favorites => !item.IsTrashed && (!item.IsDone || item.CompletedOn >= today) && item.IsFavorite,
         ViewKind.Project => IsInLists(item, today) && project is not null && item.ProjectId == project,
+        ViewKind.Today => (IsInLists(item, today) && ViewOf(item, today) == ViewKind.Today) || PullsIntoToday(item, today),
         _ => IsInLists(item, today) && ViewOf(item, today) == view,
     };
 
@@ -72,8 +83,9 @@ public static class TaskViews
         {
             case ViewKind.Today:
                 return NonEmpty(
-                    new("today", null, false, shown.Where(i => !i.IsEvening).ToList()),
-                    new("evening", "Esta noite", true, shown.Where(i => i.IsEvening).ToList()));
+                    new("overdue", "Em atraso", false, shown.Where(i => IsOverdue(i, today)).ToList()),
+                    new("today", null, false, shown.Where(i => !IsOverdue(i, today) && !i.IsEvening).ToList()),
+                    new("evening", "Esta noite", true, shown.Where(i => !IsOverdue(i, today) && i.IsEvening).ToList()));
 
             case ViewKind.Upcoming:
                 return shown
@@ -121,6 +133,8 @@ public static class TaskViews
                 continue;
             if (item.IsFavorite)
                 favorites++;
+            if (PullsIntoToday(item, today))
+                todays++;
             switch (ViewOf(item, today))
             {
                 case ViewKind.Inbox: inbox++; break;

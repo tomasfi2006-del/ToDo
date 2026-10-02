@@ -569,6 +569,8 @@ public sealed partial class MainPage : Page
                 return;
     }
 
+    private void RescheduleOverdue_Click(object sender, RoutedEventArgs e) => ViewModel.RescheduleOverdue();
+
     private void OpenReminder_Click(object sender, RoutedEventArgs e)
     {
         EnsureDetails();

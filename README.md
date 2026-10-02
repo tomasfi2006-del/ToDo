@@ -35,6 +35,7 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
 **Ronda 5, criador, favoritos, repetir e lembretes:**
+- **Em atraso**: uma tarefa aberta com prazo de hoje ou já passado aparece também em **Hoje** (fora a Entrada e "Algum dia"), e as que já passaram ficam no topo, na secção **Em atraso**, com o número no cabeçalho. "Reagendar para hoje" passa-as todas para hoje e põe-lhes hoje como prazo.
 - **Criador** numa janela por cima da lista: o título em cima, e em baixo os botões Quando, Lista, Prazo, Repetir, Lembrete, Etiquetas, Subtarefas e Checklist, que passam para outra linha quando não cabem. Notas, subtarefas e checklists ficam no meio, com scroll quando são muitas. As subtarefas escritas no criador são criadas com a tarefa.
 - **Favoritos**: a estrela na linha ou no painel junta a tarefa à lista **Favoritos**, no topo do menu. Uma favorita não sai sozinha do Lixo.
 - **Registo por dia**: no Registo, "Todos", "Hoje", "Ontem" ou "Outro dia…" mostram só as tarefas concluídas nesse dia.

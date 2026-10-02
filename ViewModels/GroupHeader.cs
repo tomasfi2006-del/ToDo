@@ -8,12 +8,16 @@ namespace Teta.ViewModels;
 /// </summary>
 public sealed partial class GroupHeader : ObservableObject
 {
-    public GroupHeader(string title, bool isEvening)
+    public GroupHeader(string title, bool isEvening, bool isOverdue = false)
     {
         Title = title;
         IsEvening = isEvening;
+        IsOverdue = isOverdue;
         Count = "";
     }
+
+    /// <summary>The "Em atraso" section: it has a button to move its tasks to today.</summary>
+    public bool IsOverdue { get; }
 
     public string Title { get; }
 

@@ -24,6 +24,15 @@ public static class BulkOps
     }
 
     /// <summary>The "Quando" the selected tasks share, or null when they differ.</summary>
+    /// <summary>Puts the tasks in Today and moves a deadline that has passed to today (a later one stays).</summary>
+    public static void Reschedule(IReadOnlyCollection<TodoItem> selected, DateOnly today)
+    {
+        Choose(selected, WhenChoice.Today, null, today);
+        foreach (var item in selected)
+            if (item.Deadline is { } d && d < today)
+                item.Deadline = today;
+    }
+
     public static WhenChoice? CommonChoice(IReadOnlyCollection<TodoItem> selected, DateOnly today)
     {
         var choices = selected.Select(i => TaskSchedule.ChoiceOf(i, today)).Distinct().ToList();

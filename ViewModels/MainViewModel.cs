@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject
     [
         nameof(TodoItem.When), nameof(TodoItem.ScheduledDate), nameof(TodoItem.IsEvening),
         nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ParentId), nameof(TodoItem.Order),
-        nameof(TodoItem.ProjectId),
+        nameof(TodoItem.ProjectId), nameof(TodoItem.Deadline),
     ];
 
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(150);
@@ -441,6 +441,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>The subtasks of the task in the details pane.</summary>
     public RowCollection<TodoItem> EditorSubtasks { get; } = [];
+
+    /// <summary>"Reagendar para hoje": the late tasks go to Today and their deadline becomes today. Returns how many moved.</summary>
+    public int RescheduleOverdue()
+    {
+        var today = PtDates.Today();
+        var late = Store.Items.Where(i => TaskViews.IsOverdue(i, today)).ToList();
+        if (late.Count == 0)
+            return 0;
+        BulkOps.Reschedule(late, today);
+        ShowNotice(late.Count == 1 ? "Tarefa reagendada para hoje." : $"{late.Count} tarefas reagendadas para hoje.", NoticeAction.None, View, CurrentProject);
+        return late.Count;
+    }
 
     /// <summary>Completes a task (and its open subtasks) or opens it again.</summary>
     public void ToggleDone(TodoItem item) => Subtasks.SetDone(Store.Items, item, !item.IsDone, DateTimeOffset.Now);
@@ -901,8 +913,15 @@ public sealed partial class MainViewModel : ObservableObject
     private GroupHeader Header(string key, string title, bool isEvening)
     {
         if (!_headers.TryGetValue(key, out var header) || header.Title != title)
-            _headers[key] = header = new GroupHeader(title, isEvening);
+            _headers[key] = header = new GroupHeader(title, isEvening, isOverdue: key == "overdue");
         return header;
+    }
+
+    // " · 2 em atraso" when tasks are late, so Today says it even when the section is scrolled away.
+    private string OverdueNote(DateOnly today)
+    {
+        var late = Store.Items.Count(i => TaskViews.IsOverdue(i, today));
+        return late > 0 ? $" · {late} em atraso" : "";
     }
 
     private void Describe(DateOnly today, int count)
@@ -941,7 +960,7 @@ public sealed partial class MainViewModel : ObservableObject
         var tally = count switch { 0 => "Sem tarefas", 1 => "1 tarefa", _ => $"{count} tarefas" };
         Subtitle = View switch
         {
-            ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (count > 0 ? " · " + tally : ""),
+            ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (count > 0 ? " · " + tally : "") + OverdueNote(today),
             ViewKind.Logbook when LogbookDayFilter is { } day => PtDates.Capitalize(PtDates.Relative(day, today, longForm: true)) + (count > 0 ? " · " + tally : ""),
             ViewKind.Project when CurrentProject is { } project && _progress.TryGetValue(project.Id, out var p) => ListEntry.Describe(p.Done, p.Total),
             ViewKind.Trash when count > 0 => $"{tally} · saem sozinhas ao fim de {TaskCleanup.TrashDays} dias",

@@ -48,6 +48,15 @@
                         FontSize="14"
                         FontWeight="SemiBold"
                         Text="{x:Bind Title}" />
+                    <Button
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Reagendar para hoje"
+                        Click="RescheduleOverdue_Click"
+                        Content="Reagendar para hoje"
+                        FontSize="12"
+                        Padding="10,2"
+                        Style="{StaticResource GhostButton}"
+                        Visibility="{x:Bind local:Ui.Visible(IsOverdue)}" />
                 </StackPanel>
                 <TextBlock
                     Grid.Column="1"
