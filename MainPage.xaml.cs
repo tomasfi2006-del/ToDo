@@ -24,6 +24,7 @@ public sealed partial class MainPage : Page
     private readonly DispatcherQueueTimer _noticeTimer;
     private readonly DispatcherQueueTimer _warmUpTimer;
     private TaskDetailsPane? _details;
+    private BulkPane? _bulk;
 
     public MainViewModel ViewModel { get; } = new(App.Store);
 
@@ -62,6 +63,12 @@ public sealed partial class MainPage : Page
                     break;
                 case nameof(MainViewModel.CurrentProject):
                     SyncNavSelection();
+                    break;
+                // The selection was dropped from the pane (✕, Apagar): the list follows.
+                case nameof(MainViewModel.SelectionCount):
+                    if (ViewModel.SelectionCount == 0 && TaskList.SelectedItems.Count > 1)
+                        TaskList.SelectedItem = null;
+                    ArrangePanes();
                     break;
                 case nameof(MainViewModel.IsNoticeOpen) when ViewModel.IsNoticeOpen:
                     _noticeTimer.Stop();
@@ -159,26 +166,53 @@ public sealed partial class MainPage : Page
         });
     }
 
+    // One task opens in the details pane; two or more (Ctrl+click, Shift+click) switch it to
+    // acting on all of them. A row that leaves the list (moved elsewhere) loses its selection,
+    // but the details pane stays on it.
     private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        switch (TaskList.SelectedItem)
+        foreach (var header in TaskList.SelectedItems.OfType<GroupHeader>().ToList())
+            TaskList.SelectedItems.Remove(header);
+        var tasks = TaskList.SelectedItems.OfType<TodoItem>().ToList();
+        if (tasks.Count >= 2)
         {
-            case TodoItem item:
+            EnsureBulk();
+            ViewModel.SetSelection(tasks);
+        }
+        else
+        {
+            ViewModel.SetSelection(tasks);
+            // Ctrl or Shift is building a selection: don't open the task (in a narrow window the
+            // pane would hide the list being picked from).
+            if (tasks is [var item] && e.AddedItems.Contains(item) && !IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift))
+            {
                 EnsureDetails();
                 ViewModel.Select(item);
-                break;
-            case GroupHeader:
-                TaskList.SelectedItem = null;
-                break;
+            }
         }
-        // A row that leaves the list (moved elsewhere) loses its selection, but the pane stays on it.
+        ArrangePanes();
+    }
+
+    private BulkPane EnsureBulk()
+    {
+        if (_bulk is null)
+        {
+            _bulk = new BulkPane(ViewModel)
+            {
+                Visibility = Visibility.Collapsed,
+                CreateList = () => NewListAsync(open: false),
+            };
+            ContentRoot.Children.Add(_bulk);
+        }
+        return _bulk;
     }
 
     private void OnEditorOpenChanged()
     {
         var hadFocus = _details is not null && Contains(_details, FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
         ArrangePanes();
-        if (ViewModel.Editor.IsOpen)
+        // Closing for a selection of several tasks keeps that selection.
+        if (ViewModel.Editor.IsOpen || ViewModel.IsMultiSelect)
             return;
         TaskList.SelectedItem = null;
         // Closing the pane from inside it (Esc, ✕, Apagar) shouldn't leave the focus nowhere.
@@ -212,16 +246,22 @@ public sealed partial class MainPage : Page
     // Side by side when there's room; otherwise the pane takes the list's place, so they never overlap.
     private void ArrangePanes()
     {
-        var open = ViewModel.Editor.IsOpen && _details is not null;
+        var bulk = ViewModel.IsMultiSelect && _bulk is not null;
+        var details = !bulk && ViewModel.Editor.IsOpen && _details is not null;
         var narrow = ContentRoot.ActualWidth < SideBySideWidth;
-        if (_details is not null)
-        {
-            _details.Visibility = Ui.Visible(open);
-            Grid.SetColumn(_details, narrow ? 0 : 1);
-            Grid.SetColumnSpan(_details, narrow ? 2 : 1);
-            _details.Width = narrow ? double.NaN : PaneWidth;
-        }
-        ListArea.Visibility = Ui.Visible(!(open && narrow));
+        Place(_details, details, narrow);
+        Place(_bulk, bulk, narrow);
+        ListArea.Visibility = Ui.Visible(!((details || bulk) && narrow));
+    }
+
+    private static void Place(FrameworkElement? pane, bool open, bool narrow)
+    {
+        if (pane is null)
+            return;
+        pane.Visibility = Ui.Visible(open);
+        Grid.SetColumn(pane, narrow ? 0 : 1);
+        Grid.SetColumnSpan(pane, narrow ? 2 : 1);
+        pane.Width = narrow ? double.NaN : PaneWidth;
     }
 
     private void Check_Click(object sender, RoutedEventArgs e)

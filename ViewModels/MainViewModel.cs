@@ -215,6 +215,103 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void CloseEditor() => Editor.Close();
 
+    /// <summary>The tasks picked together (Ctrl+click, Shift+click). With two or more, the pane acts on all of them.</summary>
+    public IReadOnlyList<TodoItem> SelectedItems { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMultiSelect))]
+    public partial int SelectionCount { get; set; }
+
+    public bool IsMultiSelect => SelectionCount >= 2;
+
+    /// <summary>"3 tarefas".</summary>
+    [ObservableProperty]
+    public partial string SelectionTitle { get; set; } = "";
+
+    /// <summary>"Concluir as tarefas", or "Reabrir as tarefas" when all are done.</summary>
+    [ObservableProperty]
+    public partial string BulkDoneLabel { get; set; } = "";
+
+    /// <summary>The "Quando" the selected tasks share, if they share one.</summary>
+    [ObservableProperty]
+    public partial WhenChoice? SelectionWhen { get; set; }
+
+    /// <summary>The list the selected tasks share ("Sem lista", a name, or "Várias listas").</summary>
+    [ObservableProperty]
+    public partial string SelectionProjectLabel { get; set; } = "";
+
+    /// <summary>Every tag any selected task has.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<TagLabel> SelectionTags { get; set; } = [];
+
+    /// <summary>The page reports the tasks selected in the list.</summary>
+    public void SetSelection(IReadOnlyList<TodoItem> items)
+    {
+        SelectedItems = items;
+        SelectionCount = items.Count;
+        if (IsMultiSelect)
+        {
+            // The pane switches to acting on all of them.
+            Composer.IsOpen = false;
+            Editor.Close();
+        }
+        DescribeSelection();
+    }
+
+    public void ClearSelection() => SetSelection([]);
+
+    public void BulkToggleDone()
+    {
+        BulkOps.SetDone(Store.Items, SelectedItems, !BulkOps.AllDone(SelectedItems), DateTimeOffset.Now);
+        DescribeSelection();
+    }
+
+    public void BulkChoose(WhenChoice choice)
+    {
+        BulkOps.Choose(SelectedItems, choice, null, PtDates.Today());
+        DescribeSelection();
+    }
+
+    public void BulkProject(Project? project)
+    {
+        BulkOps.AssignProject(Store.Items, SelectedItems, project?.Id);
+        DescribeSelection();
+    }
+
+    public void BulkAddTag(string tag)
+    {
+        BulkOps.AddTag(SelectedItems, tag);
+        TagsEdited();
+        DescribeSelection();
+    }
+
+    public void BulkRemoveTag(string tag)
+    {
+        BulkOps.RemoveTag(SelectedItems, tag);
+        TagsEdited();
+        DescribeSelection();
+    }
+
+    /// <summary>Sends every selected task to the trash, with one "Desfazer" for all.</summary>
+    public void BulkTrash()
+    {
+        _undoItems = BulkOps.Trash(Store.Items, SelectedItems, DateTimeOffset.Now);
+        ShowNotice(_undoItems.Count == 1 ? "Tarefa apagada." : $"{_undoItems.Count} tarefas apagadas.", NoticeAction.Undo, View, CurrentProject);
+        ClearSelection();
+    }
+
+    private void DescribeSelection()
+    {
+        var items = SelectedItems;
+        SelectionTitle = items.Count == 1 ? "1 tarefa" : $"{items.Count} tarefas";
+        BulkDoneLabel = BulkOps.AllDone(items) ? "Reabrir as tarefas" : "Concluir as tarefas";
+        SelectionWhen = items.Count == 0 ? null : BulkOps.CommonChoice(items, PtDates.Today());
+        SelectionProjectLabel = items.Select(i => i.ProjectId).Distinct().Count() > 1
+            ? "Várias listas"
+            : Store.FindProject(BulkOps.CommonProject(items))?.Name ?? "Sem lista";
+        SelectionTags = BulkOps.TagsOf(items).Select(t => new TagLabel(t)).ToList();
+    }
+
     /// <summary>The subtasks of the task in the details pane.</summary>
     public RowCollection<TodoItem> EditorSubtasks { get; } = [];
 

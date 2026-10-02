@@ -527,6 +527,27 @@ if ($childCheck.Current.BoundingRectangle.X -lt $parentCheck.Current.BoundingRec
 Invoke-Button $app 'Concluir Viagem'
 if (-not (Find-Named $app $Types::Button 'Reabrir Bilhetes')) { Fail $app 'Completing the parent did not complete its subtask.' }
 
+# 10e. Several tasks at once: with the menu folded there's room for the pane beside the list.
+# Pick two tasks (as Ctrl+click does) and complete them together, then tag them together.
+Invoke-Button $app 'Close Navigation'
+New-Task $app 'Mapa'
+(Find-Row $app 'Praia').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Start-Sleep -Milliseconds 500
+(Find-Row $app 'Mapa').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).AddToSelection()
+Start-Sleep -Milliseconds 800
+Save-Screenshot '15j-two-selected'
+Show-State $app 'two tasks selected'
+Test-Overlaps $app 'Pane for two tasks'
+if (-not (Find-Named $app $Types::Text '2 tarefas')) { Fail $app 'Picking two tasks did not open the pane for both.' }
+Set-Value (Find-Named $app $Types::Edit 'Etiqueta para todas') 'grupo'
+Invoke-Button $app 'Juntar a todas'
+Invoke-Button $app 'Concluir as tarefas'
+Save-Screenshot '15k-two-done'
+if (-not (Find-Named $app $Types::Button 'Reabrir Praia') -or -not (Find-Named $app $Types::Button 'Reabrir Mapa')) { Fail $app 'Completing the selection did not complete both tasks.' }
+Invoke-Button $app 'Fechar a seleção'
+Invoke-Button $app 'Open Navigation'
+Assert-Running $app 'while acting on several tasks'
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -571,9 +592,14 @@ if (-not $tickets -or $tickets.ParentId -ne $trip.Id -or -not $tickets.IsDone -o
     Write-Host '::error::The subtask, or its completion with the parent, was not saved.'
     exit 1
 }
+$map = $items | Where-Object Title -eq 'Mapa'
+if (-not $map -or -not $map.IsDone -or $map.Tags -ne '#grupo') {
+    Write-Host '::error::The tasks completed and tagged together were not saved as such.'
+    exit 1
+}
 $beach = $items | Where-Object Title -eq 'Praia'
-if (-not $beach -or $beach.Tags) {
-    Write-Host '::error::The tag taken off with × was saved.'
+if (-not $beach -or $beach.Tags -ne '#grupo' -or -not $beach.IsDone) {
+    Write-Host '::error::Praia should have lost #ferias (×) and gained #grupo with the selection.'
     exit 1
 }
 if (($items | Where-Object Title -eq 'Lavar loica').Tags -ne '#lar') {

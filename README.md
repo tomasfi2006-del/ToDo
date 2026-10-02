@@ -29,6 +29,7 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - O cabeçalho fica na mesma posição em todas as listas.
 - **Etiquetas com cor**: aparecem como chips com um ponto colorido, nas linhas, no criador, no painel e na barra de filtro. No criador e no painel, a caixa "Adicionar etiqueta" sugere as que já usas, e o × de cada chip tira-a da tarefa.
 - **Subtarefas**: no painel de uma tarefa, "Adicionar subtarefa" cria tarefas dentro dela. Cada subtarefa tem o seu "Quando", prazo, etiquetas e checklists, e fica na lista da principal. Aparece indentada por baixo da principal em qualquer lista onde esta esteja; noutras listas aparece sozinha com "↳ principal". A principal mostra o progresso ("1/3"). Concluir a principal conclui as subtarefas; apagá-la manda-as também para o Lixo, e restaurar trá-las de volta.
+- **Seleção múltipla**: `Ctrl+clique` junta ou tira tarefas da seleção e `Shift+clique` escolhe um intervalo. Com duas ou mais, o painel passa a agir sobre todas: concluir ou reabrir, "Quando", lista, juntar ou tirar etiquetas, e apagar (com um só "Desfazer").
 - **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
 ## Requisitos
@@ -115,6 +116,7 @@ A cada push, `.github/workflows/ci.yml`:
    - cria uma tarefa com duas checklists e marca um item na própria linha;
    - junta e tira uma etiqueta, e muda o nome e a cor de outra em "Etiquetas";
    - cria uma subtarefa, vê-a indentada e conclui-a com a principal;
+   - escolhe duas tarefas, junta-lhes uma etiqueta e conclui-as de uma vez;
    - reinicia e confirma o que ficou guardado, listas incluídas.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.
