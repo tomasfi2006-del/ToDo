@@ -21,7 +21,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     /// <summary>The task in the pane, or null when the pane is closed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder))]
     public partial TodoItem? Item { get; set; }
 
     public bool IsOpen => Item is not null;
@@ -71,6 +71,29 @@ public sealed partial class EditorViewModel : ObservableObject
     }
 
     public bool HasDeadline => Item?.Deadline is not null;
+
+    // The reminder's day and time, as the pickers want them. Either one alone is enough to set it.
+    public DateTimeOffset? ReminderDate
+    {
+        get => Item?.Reminder is { } at ? DateConvert.ToOffset(DateOnly.FromDateTime(at.LocalDateTime)) : null;
+        set
+        {
+            if (Item is not null)
+                Item.Reminder = TaskReminders.WithDay(Item.Reminder, DateConvert.ToDay(value));
+        }
+    }
+
+    public TimeSpan? ReminderTime
+    {
+        get => Item?.Reminder?.LocalDateTime.TimeOfDay;
+        set
+        {
+            if (Item is not null)
+                Item.Reminder = TaskReminders.WithTime(Item.Reminder, value is { } t ? TimeOnly.FromTimeSpan(t) : null, DateTimeOffset.Now);
+        }
+    }
+
+    public bool HasReminder => Item?.Reminder is not null;
 
     /// <summary>Earliest day for scheduling.</summary>
     public DateTimeOffset MinDate => DateConvert.ToOffset(PtDates.Today())!.Value;
@@ -142,6 +165,11 @@ public sealed partial class EditorViewModel : ObservableObject
                 break;
             case nameof(TodoItem.IsTrashed):
                 OnPropertyChanged(nameof(IsTrashed));
+                break;
+            case nameof(TodoItem.Reminder):
+                OnPropertyChanged(nameof(ReminderDate));
+                OnPropertyChanged(nameof(ReminderTime));
+                OnPropertyChanged(nameof(HasReminder));
                 break;
             case nameof(TodoItem.IsFavorite):
                 OnPropertyChanged(nameof(IsFavorite));

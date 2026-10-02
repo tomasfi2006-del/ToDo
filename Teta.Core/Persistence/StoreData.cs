@@ -68,6 +68,9 @@ public sealed class TodoData
     /// <summary>The completed task whose repeat made this one.</summary>
     public Guid? RepeatedFrom { get; set; }
 
+    public DateTimeOffset? Reminder { get; set; }
+    public DateTimeOffset? RemindedAt { get; set; }
+
     /// <summary>Before round 4: one checklist without a title. Read, never written.</summary>
     public List<ChecklistItemData>? Checklist { get; set; }
 

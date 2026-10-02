@@ -36,6 +36,7 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 
 **Ronda 5, repetir e lembretes:**
 - **Repetir**: no criador e no painel, "Repetir" faz uma tarefa voltar todos os dias, semanas, meses ou anos. Ao concluí-la, a próxima aparece logo, para o passo seguinte ao dia em que esta era (ou a seguir a hoje, se não tinha dia), com as subtarefas e as checklists por marcar; o prazo anda o mesmo. As repetições que ficaram para trás são saltadas. Reabrir a concluída tira a próxima, se ainda não fizeste nada nela. A linha mostra o ícone de repetir.
+- **Lembretes**: no criador e no painel, "Lembrete" com dia e hora (só o dia: às 9:00; só a hora: a próxima vez que chegar). Enquanto a app está aberta, à hora certa aparece uma notificação do Windows e uma barra por cima da lista, que fica até a fechares; "Abrir", ou um clique na notificação, abre a tarefa. Um lembrete que passou com a app fechada aparece quando a abres, se foi há menos de 12 horas. A linha mostra um sino. Numa tarefa que se repete, a próxima fica com o lembrete à mesma hora.
 
 ## Requisitos
 
@@ -125,7 +126,8 @@ A cada push, `.github/workflows/ci.yml`:
    - escolhe duas tarefas, junta-lhes uma etiqueta e conclui-as de uma vez;
    - arrasta com o rato uma tarefa para cima de outra e para "Algum dia" (aviso, não falha, se o runner não aceitar arrastos sintéticos);
    - cria uma tarefa que se repete todos os dias, conclui-a e vê a próxima em "Próximos"; reabre-a e confirma que essa sai;
-   - reinicia e confirma o que ficou guardado, listas incluídas.
+   - reinicia e confirma o que ficou guardado, listas incluídas;
+   - com um lembrete que passou enquanto a app estava fechada, confirma que aparece ao abrir e que "Abrir" abre a tarefa;
    - abre uma segunda cópia e confirma que ela fecha e deixa a primeira aberta.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.

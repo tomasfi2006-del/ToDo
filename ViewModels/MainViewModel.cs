@@ -238,6 +238,50 @@ public sealed partial class MainViewModel : ObservableObject
         Refresh(reset: true);
     }
 
+    /// <summary>Shows the list a task is in and opens it in the details pane (a reminder was clicked).</summary>
+    public void OpenTask(TodoItem item)
+    {
+        var today = PtDates.Today();
+        Navigate(item.IsTrashed ? ViewKind.Trash
+            : TaskViews.IsInLogbook(item, today) ? ViewKind.Logbook
+            : TaskViews.ViewOf(item, today));
+        Select(item);
+    }
+
+    /// <summary>The reminders given and not yet looked at, the latest last.</summary>
+    private readonly List<TodoItem> _reminded = [];
+
+    /// <summary>The bar above the list that says which reminders came due. It stays until closed.</summary>
+    [ObservableProperty]
+    public partial bool IsReminderOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string ReminderText { get; set; } = "";
+
+    /// <summary>A reminder came due.</summary>
+    public void ShowReminder(TodoItem item)
+    {
+        _reminded.Remove(item);
+        _reminded.Add(item);
+        ReminderText = string.Join(" · ", _reminded.Select(i => i.DisplayTitle));
+        IsReminderOpen = true;
+    }
+
+    /// <summary>"Abrir" on the reminder bar: opens the latest one.</summary>
+    public void OpenReminder()
+    {
+        var item = _reminded.LastOrDefault();
+        IsReminderOpen = false;
+        if (item is not null && Store.Items.Contains(item))
+            OpenTask(item);
+    }
+
+    partial void OnIsReminderOpenChanged(bool value)
+    {
+        if (!value)
+            _reminded.Clear();
+    }
+
     /// <summary>Opens a task in the details pane.</summary>
     public void Select(TodoItem item)
     {

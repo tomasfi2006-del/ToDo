@@ -76,6 +76,24 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     public string DeadlineLabel => Draft.Deadline is { } d ? $"Prazo: {d.Day:00}/{d.Month:00}" : "Prazo";
 
+    /// <summary>The "Lembrete" pill: the day and time, once picked.</summary>
+    public string ReminderLabel => Draft.Reminder is { } at ? TaskReminders.Describe(at, PtDates.Today()) : "Lembrete";
+
+    public bool HasReminder => Draft.Reminder is not null;
+
+    // The reminder's day and time, as the pickers want them. Either one alone is enough to set it.
+    public DateTimeOffset? ReminderDate
+    {
+        get => Draft.Reminder is { } at ? DateConvert.ToOffset(DateOnly.FromDateTime(at.LocalDateTime)) : null;
+        set => Draft.Reminder = TaskReminders.WithDay(Draft.Reminder, DateConvert.ToDay(value));
+    }
+
+    public TimeSpan? ReminderTime
+    {
+        get => Draft.Reminder?.LocalDateTime.TimeOfDay;
+        set => Draft.Reminder = TaskReminders.WithTime(Draft.Reminder, value is { } t ? TimeOnly.FromTimeSpan(t) : null, DateTimeOffset.Now);
+    }
+
     /// <summary>The "Repetir" pill: how often, once picked.</summary>
     public string RepeatLabel => Draft.Repeat == RepeatKind.None ? "Repetir" : TaskRepeat.Describe(Draft.Repeat);
 
@@ -125,6 +143,7 @@ public sealed partial class ComposerViewModel : ObservableObject
     public void RefreshDates()
     {
         OnPropertyChanged(nameof(MinDate));
+        OnPropertyChanged(nameof(ReminderLabel));
         Revalidate();
     }
 
@@ -153,6 +172,12 @@ public sealed partial class ComposerViewModel : ObservableObject
                 return;
             case nameof(TaskDraft.Repeat):
                 OnPropertyChanged(nameof(RepeatLabel));
+                return;
+            case nameof(TaskDraft.Reminder):
+                OnPropertyChanged(nameof(ReminderLabel));
+                OnPropertyChanged(nameof(HasReminder));
+                OnPropertyChanged(nameof(ReminderDate));
+                OnPropertyChanged(nameof(ReminderTime));
                 return;
             case nameof(TaskDraft.Tags) or nameof(TaskDraft.PendingTag):
                 OnPropertyChanged(nameof(TagsLabel));

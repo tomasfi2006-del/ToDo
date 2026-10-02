@@ -62,6 +62,10 @@ public sealed partial class TaskDraft : ObservableObject
     [ObservableProperty]
     public partial RepeatKind Repeat { get; set; }
 
+    /// <summary>When to remind about the task.</summary>
+    [ObservableProperty]
+    public partial DateTimeOffset? Reminder { get; set; }
+
     /// <summary>The checklists being written, each with a title and items.</summary>
     public ObservableCollection<DraftChecklist> Checklists { get; } = [];
 
@@ -98,7 +102,7 @@ public sealed partial class TaskDraft : ObservableObject
     /// </summary>
     public bool IsDirty =>
         HasTitle || !string.IsNullOrWhiteSpace(Notes) || !string.IsNullOrWhiteSpace(Tags) || !string.IsNullOrWhiteSpace(PendingTag) ||
-        Date is not null || Deadline is not null || Repeat != RepeatKind.None || Checklists.Any(c => !c.IsEmpty) ||
+        Date is not null || Deadline is not null || Repeat != RepeatKind.None || Reminder is not null || Checklists.Any(c => !c.IsEmpty) ||
         Subtasks.Count > 0 || !string.IsNullOrWhiteSpace(PendingSubtask);
 
     /// <summary>The first thing stopping the draft from becoming a task.</summary>
@@ -145,6 +149,7 @@ public sealed partial class TaskDraft : ObservableObject
             Tags = TagText.Normalize(Tags + " " + PendingTag),
             Deadline = Deadline,
             Repeat = Repeat,
+            Reminder = Reminder,
         };
 
         TaskSchedule.Apply(item, When, Date, today);
@@ -171,6 +176,7 @@ public sealed partial class TaskDraft : ObservableObject
         Date = null;
         Deadline = null;
         Repeat = RepeatKind.None;
+        Reminder = null;
         Checklists.Clear();
         Subtasks.Clear();
         PendingSubtask = "";

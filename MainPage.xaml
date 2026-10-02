@@ -224,12 +224,18 @@
                         Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}" />
                 </StackPanel>
 
-                <!-- Repeats, and the deadline: on the right of the row. -->
+                <!-- Reminder, repeats and the deadline: on the right of the row. -->
                 <StackPanel
                     Grid.Column="2"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
                     Spacing="8">
+                    <FontIcon
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE7ED;"
+                        ToolTipService.ToolTip="{x:Bind ReminderText, Mode=OneWay}"
+                        Visibility="{x:Bind local:Ui.Visible(HasReminder), Mode=OneWay}" />
                     <FontIcon
                         FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -382,12 +388,18 @@
                         Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}" />
                 </StackPanel>
 
-                <!-- Repeats, and the deadline: on the right of the row. -->
+                <!-- Reminder, repeats and the deadline: on the right of the row. -->
                 <StackPanel
                     Grid.Column="2"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
                     Spacing="8">
+                    <FontIcon
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE7ED;"
+                        ToolTipService.ToolTip="{x:Bind ReminderText, Mode=OneWay}"
+                        Visibility="{x:Bind local:Ui.Visible(HasReminder), Mode=OneWay}" />
                     <FontIcon
                         FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -906,6 +918,19 @@
                         Severity="{x:Bind ViewModel.StatusSeverity, Mode=OneWay}" />
                     <InfoBar
                         Margin="0,0,0,8"
+                        IsOpen="{x:Bind ViewModel.IsReminderOpen, Mode=TwoWay}"
+                        Message="{x:Bind ViewModel.ReminderText, Mode=OneWay}"
+                        Severity="Informational"
+                        Title="Lembrete">
+                        <InfoBar.IconSource>
+                            <FontIconSource Glyph="&#xE7ED;" />
+                        </InfoBar.IconSource>
+                        <InfoBar.ActionButton>
+                            <Button Click="OpenReminder_Click" Content="Abrir" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+                    <InfoBar
+                        Margin="0,0,0,8"
                         IsOpen="{x:Bind ViewModel.IsNoticeOpen, Mode=TwoWay}"
                         Message="{x:Bind ViewModel.Notice, Mode=OneWay}"
                         Severity="Success">
@@ -1260,6 +1285,40 @@
                         </StackPanel>
                         <DropDownButton.Flyout>
                             <MenuFlyout Opening="ComposerRepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Lembrete -->
+                    <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Lembrete">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE7ED;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.ReminderLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Spacing="8" Width="240">
+                                    <TextBlock Style="{StaticResource Caption}" Text="LEMBRETE" />
+                                    <CalendarDatePicker
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.Name="Dia do lembrete"
+                                        Date="{x:Bind ViewModel.Composer.ReminderDate, Mode=TwoWay}"
+                                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                                        FirstDayOfWeek="Monday"
+                                        MinDate="{x:Bind ViewModel.Composer.MinDate, Mode=OneWay}"
+                                        PlaceholderText="Escolhe o dia" />
+                                    <TimePicker
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.Name="Hora do lembrete"
+                                        ClockIdentifier="24HourClock"
+                                        SelectedTime="{x:Bind ViewModel.Composer.ReminderTime, Mode=TwoWay}" />
+                                    <Button
+                                        HorizontalAlignment="Stretch"
+                                        Click="ClearComposerReminder_Click"
+                                        Content="Tirar o lembrete"
+                                        Style="{StaticResource GhostButton}"
+                                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasReminder), Mode=OneWay}" />
+                                </StackPanel>
+                            </Flyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
 

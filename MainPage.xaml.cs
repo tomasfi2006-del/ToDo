@@ -76,6 +76,15 @@ public sealed partial class MainPage : Page
                     break;
             }
         };
+        // A reminder that comes due shows above the list; a clicked notification opens its task.
+        App.Reminders.Due += (_, item) => ViewModel.ShowReminder(item);
+        App.Reminders.Opened += (_, item) =>
+        {
+            EnsureDetails();
+            ViewModel.OpenTask(item);
+            (App.Window as MainWindow)?.BringToFront();
+        };
+
         ViewModel.Composer.Draft.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(TaskDraft.When))
@@ -499,6 +508,8 @@ public sealed partial class MainPage : Page
             ViewModel.Composer.Draft.Tags = TagText.Remove(ViewModel.Composer.Draft.Tags, tag.Name);
     }
 
+    private void ClearComposerReminder_Click(object sender, RoutedEventArgs e) => ViewModel.Composer.Draft.Reminder = null;
+
     private void ComposerRepeatMenu_Opening(object sender, object e) =>
         RepeatMenu.Fill((MenuFlyout)sender, ViewModel.Composer.Draft.Repeat, repeat => ViewModel.Composer.Draft.Repeat = repeat);
 
@@ -556,6 +567,12 @@ public sealed partial class MainPage : Page
         foreach (var checklist in ViewModel.Composer.Draft.Checklists)
             if (checklist.Items.Remove(item))
                 return;
+    }
+
+    private void OpenReminder_Click(object sender, RoutedEventArgs e)
+    {
+        EnsureDetails();
+        ViewModel.OpenReminder();
     }
 
     private void NoticeAction_Click(object sender, RoutedEventArgs e)

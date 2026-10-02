@@ -21,6 +21,9 @@ public partial class App : Application
     /// <summary>All tasks, read from disk in the background at launch.</summary>
     public static TodoStore Store { get; private set; } = null!;
 
+    /// <summary>Gives the tasks' reminders while the app is open.</summary>
+    public static Reminders Reminders { get; private set; } = null!;
+
     /// <summary>Where teta.json and crash.log live.</summary>
     public static string DataFolder => _dataFolder ??= FindDataFolder();
 
@@ -45,8 +48,10 @@ public partial class App : Application
 
         // The store starts reading the data file right away, while the window is being built.
         Store = new TodoStore(Path.Combine(DataFolder, "teta.json"));
+        Reminders = new Reminders(Store);
         Window = new MainWindow();
         Window.Activate();
+        _ = Reminders.StartAsync();
     }
 
     // The first copy creates an event named after the data folder and waits on it. A later copy

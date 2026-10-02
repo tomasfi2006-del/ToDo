@@ -538,7 +538,7 @@ Save-Screenshot '15b-checklists-composer'
 # and its toolbar wraps instead of running past the edge of the card.
 if (-not (Find-Named $app $Types::Button 'Criar tarefa')) { Fail $app 'With two checklists, "Criar tarefa" went out of view.' }
 $edge = (Find-Named $app $Types::Edit 'Título da tarefa').Current.BoundingRectangle.Right
-foreach ($name in 'Quando', 'Lista', 'Prazo', 'Repetir', 'Etiquetas', 'Subtarefas', 'Adicionar checklist') {
+foreach ($name in 'Quando', 'Lista', 'Prazo', 'Repetir', 'Lembrete', 'Etiquetas', 'Subtarefas', 'Adicionar checklist') {
     $pill = Find-All $app $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
     if (-not $pill) { Fail $app "No '$name' in the composer's toolbar." }
     if ($pill.Current.BoundingRectangle.Right -gt $edge + 1) { Fail $app "'$name' runs past the composer's edge ($($pill.Current.BoundingRectangle.Right) > $edge)." }
@@ -756,12 +756,28 @@ if (-not ($tagColours | Where-Object { $_.Name -eq 'lar' -and $_.Color -eq 5 }))
     exit 1
 }
 
+# 11b. A reminder that came due while the app was closed, two minutes ago, for "Correr".
+$at = (Get-Date).AddMinutes(-2).ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')
+$withReminder = $json -replace '("Title":\s*"Correr")', ('$1,"Reminder":"' + $at + '"')
+if ($withReminder -eq $json) { Write-Host '::error::Could not add a reminder to "Correr" in the data file.'; exit 1 }
+Set-Content -Path $dataFile -Value $withReminder -Encoding utf8NoBOM -NoNewline
+
 # 12. Start again: the completed task loads back, still in Today until the day ends, and so does the list.
 $app = Start-App
 Save-Screenshot '16-relaunch'
 Show-State $app 'relaunched'
 if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'The saved task did not load back.' }
 if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The saved list did not load back.' }
+
+# 12a. The reminder is given on opening: the bar above the list says so, and "Abrir" opens the task.
+Start-Sleep -Seconds 2
+Save-Screenshot '16b-reminder'
+Show-State $app 'reminder'
+if (-not (Find-All $app $Types::Text | Where-Object { $_.Current.Name -eq 'Lembrete' })) { Fail $app 'The reminder that came due did not show.' }
+Invoke-Button $app 'Abrir'
+$title = Find-Named $app $Types::Edit 'Título'
+if (-not $title -or (Get-Value $title) -ne 'Correr') { Fail $app '"Abrir" did not open the task of the reminder.' }
+Invoke-Button $app 'Fechar'
 
 # 12b. A second copy doesn't open a window of its own: it brings the first to the front and quits.
 $second = Start-Process -FilePath $Exe -PassThru
@@ -772,6 +788,11 @@ if (-not $second.WaitForExit(15000)) {
 Assert-Running $app 'when a second copy was started'
 Write-Host 'A second copy closed and left the first one running.'
 Stop-App $app
+$run = ((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object Title -eq 'Correr'
+if (-not $run.RemindedAt) {
+    Write-Host '::error::The reminder given was not saved as given.'
+    exit 1
+}
 
 if ($script:overlaps -gt 0) {
     Write-Host "::error::$($script:overlaps) overlapping element(s)."

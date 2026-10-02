@@ -151,6 +151,8 @@ public static class Ui
             parts.Add($"prazo {item.DeadlineText.ToLowerInvariant()}");
         if (item.IsRepeating)
             parts.Add($"repete-se {item.RepeatText.ToLowerInvariant()}");
+        if (item.HasReminder)
+            parts.Add($"lembrete {item.ReminderText.ToLowerInvariant()}");
         if (item.HasChecklist)
             parts.Add($"checklist {item.ChecklistSummary}");
         if (item.HasNotes)

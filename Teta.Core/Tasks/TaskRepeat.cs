@@ -97,6 +97,10 @@ public static class TaskRepeat
             IsFavorite = source.IsFavorite,
             ParentId = parentId,
             Deadline = source.Deadline?.AddDays(shift),
+            // Same time on the clock, even across a change to or from summer time.
+            Reminder = source.Reminder is { } r
+                ? TaskReminders.At(DateOnly.FromDateTime(r.LocalDateTime).AddDays(shift), TimeOnly.FromDateTime(r.LocalDateTime))
+                : null,
         };
         TaskSchedule.Apply(copy, WhenChoice.Date, day, today);
         TaskSchedule.AssignProject(copy, source.ProjectId);

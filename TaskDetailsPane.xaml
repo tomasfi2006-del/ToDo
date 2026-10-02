@@ -234,6 +234,31 @@
                     </DropDownButton>
                 </StackPanel>
 
+                <!-- While the app is open, Windows shows a notification at the time picked. -->
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource Caption}" Text="LEMBRETE" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <CalendarDatePicker
+                            AutomationProperties.Name="Dia do lembrete"
+                            Date="{x:Bind ViewModel.Editor.ReminderDate, Mode=TwoWay}"
+                            FirstDayOfWeek="Monday"
+                            PlaceholderText="Sem lembrete" />
+                        <Button
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Tirar o lembrete"
+                            Click="ClearReminder_Click"
+                            Style="{StaticResource GhostButton}"
+                            ToolTipService.ToolTip="Tirar o lembrete"
+                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasReminder), Mode=OneWay}">
+                            <FontIcon FontSize="10" Glyph="&#xE711;" />
+                        </Button>
+                    </StackPanel>
+                    <TimePicker
+                        AutomationProperties.Name="Hora do lembrete"
+                        ClockIdentifier="24HourClock"
+                        SelectedTime="{x:Bind ViewModel.Editor.ReminderTime, Mode=TwoWay}" />
+                </StackPanel>
+
                 <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
                     <ItemsControl

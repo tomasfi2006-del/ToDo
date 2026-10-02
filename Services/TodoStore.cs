@@ -26,7 +26,7 @@ public sealed class TodoStore
     [
         nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.When), nameof(TodoItem.IsEvening),
         nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline), nameof(TodoItem.Tags), nameof(TodoItem.IsDone),
-        nameof(TodoItem.IsFavorite), nameof(TodoItem.Repeat),
+        nameof(TodoItem.IsFavorite), nameof(TodoItem.Repeat), nameof(TodoItem.Reminder), nameof(TodoItem.RemindedAt),
         nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ProjectId),
         nameof(TodoItem.ParentId), nameof(TodoItem.Order), nameof(TodoItem.ChecklistSummary),
     ];

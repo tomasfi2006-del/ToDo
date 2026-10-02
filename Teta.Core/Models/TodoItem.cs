@@ -73,6 +73,20 @@ public partial class TodoItem : ObservableObject
 
     public bool IsRepeating => Repeat != RepeatKind.None;
 
+    /// <summary>When to remind about it (see <see cref="Tasks.TaskReminders"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReminder), nameof(ReminderText))]
+    public partial DateTimeOffset? Reminder { get; set; }
+
+    /// <summary>When it was last reminded of; a reminder set for a later time is given again.</summary>
+    [ObservableProperty]
+    public partial DateTimeOffset? RemindedAt { get; set; }
+
+    public bool HasReminder => Reminder is not null;
+
+    /// <summary>"Hoje, 09:00", or empty without a reminder.</summary>
+    public string ReminderText => Reminder is { } at ? Tasks.TaskReminders.Describe(at, PtDates.Today()) : "";
+
     /// <summary>"Todas as semanas", or empty when it doesn't repeat.</summary>
     public string RepeatText => IsRepeating ? Tasks.TaskRepeat.Describe(Repeat) : "";
 
@@ -200,6 +214,8 @@ public partial class TodoItem : ObservableObject
         }
         if (When == WhenKind.Upcoming)
             OnPropertyChanged(nameof(WhenText));
+        if (HasReminder)
+            OnPropertyChanged(nameof(ReminderText));
     }
 
     private void OnChecklistsChanged(object? sender, NotifyCollectionChangedEventArgs e)
