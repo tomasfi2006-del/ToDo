@@ -215,7 +215,8 @@ function Move-Mouse([System.Diagnostics.Process] $p, $from, $to, [double] $atHei
 
 # A drop-down button opens its menu by expanding rather than by being invoked.
 function Open-DropDown([System.Diagnostics.Process] $p, [string] $name) {
-    $button = Find-All $p $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+    # The composer sits on top of the page, so it comes last when the details pane has a button of the same name.
+    $button = Find-All $p $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -Last 1
     if (-not $button) { Fail $p "No button '$name'." }
     try { $button.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() }
     catch { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
@@ -269,7 +270,7 @@ function New-List([System.Diagnostics.Process] $p, [string] $name) {
 # window of its own, so look on the whole desktop if it isn't in the app's.
 function Open-ComposerTagBox([System.Diagnostics.Process] $p) {
     Open-DropDown $p 'Etiquetas'
-    $box = Find-Fields $p 'Nova etiqueta' | Select-Object -First 1
+    $box = Find-Fields $p 'Nova etiqueta' | Select-Object -Last 1
     if (-not $box) {
         $condition = [System.Windows.Automation.AndCondition]::new(
             [System.Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $Types::Edit),
@@ -539,7 +540,7 @@ Save-Screenshot '15b-checklists-composer'
 if (-not (Find-Named $app $Types::Button 'Criar tarefa')) { Fail $app 'With two checklists, "Criar tarefa" went out of view.' }
 $edge = (Find-Named $app $Types::Edit 'Título da tarefa').Current.BoundingRectangle.Right
 foreach ($name in 'Quando', 'Lista', 'Prazo', 'Repetir', 'Lembrete', 'Etiquetas', 'Subtarefas', 'Adicionar checklist') {
-    $pill = Find-All $app $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+    $pill = Find-All $app $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -Last 1
     if (-not $pill) { Fail $app "No '$name' in the composer's toolbar." }
     if ($pill.Current.BoundingRectangle.Right -gt $edge + 1) { Fail $app "'$name' runs past the composer's edge ($($pill.Current.BoundingRectangle.Right) > $edge)." }
 }
@@ -572,6 +573,10 @@ Invoke-Button $app 'Criar tarefa'
 if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq 'ferias' })) { Fail $app 'The new tag does not show on the row.' }
 Select-Item (Find-Row $app 'Praia')
 Save-Screenshot '15e-tag-chips'
+# The details pane has the composer's buttons, each showing what the task has.
+foreach ($name in 'Quando', 'Lista', 'Prazo', 'Repetir', 'Lembrete', 'Etiquetas', 'Adicionar checklist') {
+    if (-not (Find-All $app $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name })) { Fail $app "The details pane has no '$name' button." }
+}
 Test-Overlaps $app 'Tag pills in the details pane'
 Invoke-Button $app 'Tirar a etiqueta ferias'
 if (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq 'ferias' }) { Fail $app 'The × did not take the tag off.' }

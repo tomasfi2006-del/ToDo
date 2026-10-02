@@ -19,12 +19,6 @@ public sealed partial class TaskDetailsPane : UserControl
     {
         ViewModel = viewModel;
         InitializeComponent();
-        ViewModel.Editor.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(EditorViewModel.When))
-                SyncChips();
-        };
-        SyncChips();
     }
 
     public MainViewModel ViewModel { get; }
@@ -39,27 +33,18 @@ public sealed partial class TaskDetailsPane : UserControl
 
     public void FocusTitle() => TitleBox.Focus(FocusState.Programmatic);
 
-    // The chips follow the task, which can also change elsewhere (or when the day turns).
-    private void SyncChips()
+    // The "Quando" menu: "Escolher dia" opens the calendar straight away.
+    private void EditWhen_Click(object sender, RoutedEventArgs e)
     {
-        var when = ViewModel.Editor.When.ToString();
-        foreach (var chip in WhenChips.Children.OfType<RadioButton>())
-            chip.IsChecked = chip.Tag as string == when;
-    }
-
-    private void WhenChip_Checked(object sender, RoutedEventArgs e)
-    {
-        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse<WhenChoice>(tag, out var when) || when == ViewModel.Editor.When)
+        if (sender is not FrameworkElement { Tag: string tag } || !Enum.TryParse<WhenChoice>(tag, out var when))
             return;
         ViewModel.Editor.Choose(when);
-        // "Escolher dia" opens the calendar straight away.
         if (when == WhenChoice.Date)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            {
-                if (DatePicker is not null)
-                    DatePicker.IsCalendarOpen = true;
-            });
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => DatePicker.IsCalendarOpen = true);
     }
+
+    // The box is ready to type in as soon as the "Etiquetas" menu opens.
+    private void TagsFlyout_Opened(object? sender, object e) => TagBox.Focus(FocusState.Programmatic);
 
     private void Pane_KeyDown(object sender, KeyRoutedEventArgs e)
     {

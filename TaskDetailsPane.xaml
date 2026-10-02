@@ -120,191 +120,28 @@
                     Content="{x:Bind local:Ui.ParentLabel(ViewModel.Editor.Item.ParentName), Mode=OneWay}"
                     Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}" />
 
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="LISTA" />
-                    <DropDownButton AutomationProperties.Name="Lista">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontSize="13" Glyph="&#xE8FD;" />
-                            <TextBlock
-                                MaxWidth="240"
-                                Text="{x:Bind local:Ui.ListLabel(ViewModel.Editor.Item.ProjectName), Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                        <DropDownButton.Flyout>
-                            <MenuFlyout Opening="ListMenu_Opening" Placement="BottomEdgeAlignedLeft" />
-                        </DropDownButton.Flyout>
-                    </DropDownButton>
-                </StackPanel>
-
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="QUANDO" />
-                    <VariableSizedWrapGrid
-                        x:Name="WhenChips"
-                        ItemHeight="38"
-                        ItemWidth="160"
-                        Orientation="Horizontal"
-                        TabFocusNavigation="Once"
-                        XYFocusKeyboardNavigation="Enabled">
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Inbox">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE715;" />
-                                <TextBlock Text="Entrada" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Today">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE735;" />
-                                <TextBlock Text="Hoje" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Evening">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE708;" />
-                                <TextBlock Text="Esta noite" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Tomorrow">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE787;" />
-                                <TextBlock Text="Amanhã" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Date">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE8BF;" />
-                                <TextBlock Text="Escolher dia" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Anytime">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE81E;" />
-                                <TextBlock Text="A qualquer altura" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Checked="WhenChip_Checked" GroupName="EditWhen" Style="{StaticResource ChipRadioButton}" Tag="Someday">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE7B8;" />
-                                <TextBlock Text="Algum dia" />
-                            </StackPanel>
-                        </RadioButton>
-                    </VariableSizedWrapGrid>
-                    <CalendarDatePicker
-                        x:Name="DatePicker"
-                        Margin="0,2,0,0"
-                        x:Load="{x:Bind ViewModel.Editor.IsDateChoice, Mode=OneWay}"
-                        AutomationProperties.Name="Dia"
-                        Date="{x:Bind ViewModel.Editor.DateValue, Mode=TwoWay}"
-                        FirstDayOfWeek="Monday"
-                        MinDate="{x:Bind ViewModel.Editor.MinDate, Mode=OneWay}"
-                        PlaceholderText="Escolhe o dia" />
-                </StackPanel>
-
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="PRAZO" />
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <CalendarDatePicker
-                            AutomationProperties.Name="Prazo"
-                            Date="{x:Bind ViewModel.Editor.DeadlineValue, Mode=TwoWay}"
-                            FirstDayOfWeek="Monday"
-                            MinDate="{x:Bind ViewModel.Editor.DeadlineMinDate, Mode=OneWay}"
-                            PlaceholderText="Sem prazo" />
-                        <Button
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="Tirar o prazo"
-                            Click="ClearDeadline_Click"
-                            Style="{StaticResource GhostButton}"
-                            ToolTipService.ToolTip="Tirar o prazo"
-                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasDeadline), Mode=OneWay}">
-                            <FontIcon FontSize="10" Glyph="&#xE711;" />
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- Repeating and the reminder share a line, so the subtasks below stay in view. -->
-                <local:WrapPanel HorizontalSpacing="16" VerticalSpacing="12">
-                    <!-- Completing a repeating task makes the next one; a subtask comes along with its parent. -->
-                    <StackPanel Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
-                        <TextBlock Style="{StaticResource Caption}" Text="REPETIR" />
-                        <DropDownButton AutomationProperties.Name="Repetir">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE8EE;" />
-                                <TextBlock Text="{x:Bind local:Ui.RepeatLabel(ViewModel.Editor.Item.Repeat), Mode=OneWay}" />
-                            </StackPanel>
-                            <DropDownButton.Flyout>
-                                <MenuFlyout Opening="RepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
-                            </DropDownButton.Flyout>
-                        </DropDownButton>
-                    </StackPanel>
-
-                    <!-- While the app is open, Windows shows a notification at the time picked. -->
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Caption}" Text="LEMBRETE" />
-                        <DropDownButton AutomationProperties.Name="Lembrete">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="13" Glyph="&#xE7ED;" />
-                                <TextBlock Text="{x:Bind ViewModel.Editor.ReminderLabel, Mode=OneWay}" />
-                            </StackPanel>
-                            <DropDownButton.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft">
-                                    <StackPanel Spacing="8" Width="240">
-                                        <CalendarDatePicker
-                                            HorizontalAlignment="Stretch"
-                                            AutomationProperties.Name="Dia do lembrete"
-                                            Date="{x:Bind ViewModel.Editor.ReminderDate, Mode=TwoWay}"
-                                            FirstDayOfWeek="Monday"
-                                            PlaceholderText="Escolhe o dia" />
-                                        <TimePicker
-                                            HorizontalAlignment="Stretch"
-                                            AutomationProperties.Name="Hora do lembrete"
-                                            ClockIdentifier="24HourClock"
-                                            SelectedTime="{x:Bind ViewModel.Editor.ReminderTime, Mode=TwoWay}" />
-                                        <Button
-                                            HorizontalAlignment="Stretch"
-                                            Click="ClearReminder_Click"
-                                            Content="Tirar o lembrete"
-                                            Style="{StaticResource GhostButton}"
-                                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasReminder), Mode=OneWay}" />
-                                    </StackPanel>
-                                </Flyout>
-                            </DropDownButton.Flyout>
-                        </DropDownButton>
-                    </StackPanel>
-                </local:WrapPanel>
-
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
-                    <ItemsControl
-                        Margin="0,0,0,6"
-                        IsTabStop="False"
-                        ItemsSource="{x:Bind ViewModel.Editor.Item.TagList, Mode=OneWay}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="6" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <!-- A tag of the task, with × to take it off. -->
-                            <DataTemplate x:DataType="m:TagLabel">
-                                <local:TagBadge
-                                    Padding="9,2,3,2"
-                                    CanRemove="True"
-                                    CornerRadius="12"
-                                    FontSize="12"
-                                    RemoveClick="RemoveTag_Click"
-                                    TagName="{x:Bind Name}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <!-- Suggests the tags already in use; Enter (or a suggestion) adds one. -->
-                    <AutoSuggestBox
-                        x:Name="TagBox"
-                        AutomationProperties.Name="Etiquetas"
-                        LostFocus="TagBox_LostFocus"
-                        PlaceholderText="Adicionar etiqueta"
-                        QuerySubmitted="TagBox_QuerySubmitted"
-                        TextChanged="TagBox_TextChanged"
-                        UpdateTextOnSelect="True" />
-                </StackPanel>
+                <!-- The task's tags, each with × to take it off. They are added from the "Etiquetas" button. -->
+                <ItemsControl
+                    IsTabStop="False"
+                    ItemsSource="{x:Bind ViewModel.Editor.Item.TagList, Mode=OneWay}"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasTags), Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <local:WrapPanel HorizontalSpacing="6" VerticalSpacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="m:TagLabel">
+                            <local:TagBadge
+                                Padding="9,2,3,2"
+                                CanRemove="True"
+                                CornerRadius="12"
+                                FontSize="12"
+                                RemoveClick="RemoveTag_Click"
+                                TagName="{x:Bind Name}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- Subtasks: tasks of their own, listed here; a subtask has none. -->
                 <StackPanel Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
@@ -367,7 +204,7 @@
                     </Grid>
                 </StackPanel>
 
-                <StackPanel>
+                <StackPanel Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.Editor.Item.Checklists.Count), Mode=OneWay}">
                     <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
                     <ItemsControl
                         x:Name="ChecklistsList"
@@ -463,16 +300,185 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+                <!-- Thin divider line above the buttons -->
+                <Border Height="1" Background="{ThemeResource ComposerModalDivider}" />
+
+                <!-- Each button shows what the task has; empty ones just say what they are. The same buttons as the composer. -->
+                <local:WrapPanel HorizontalSpacing="6" VerticalSpacing="6">
+                    <!-- Quando -->
+                    <DropDownButton AutomationProperties.Name="Quando" Style="{StaticResource SubtlePillDropDownButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{x:Bind ViewModel.Editor.WhenGlyph, Mode=OneWay}" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Editor.WhenLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Inbox" Text="Entrada">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaInboxBrush}" Glyph="&#xE715;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Today" Text="Hoje">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaTodayBrush}" Glyph="&#xE735;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Evening" Text="Esta noite">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaEveningBrush}" Glyph="&#xE708;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Tomorrow" Text="Amanhã">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaUpcomingBrush}" Glyph="&#xE787;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Anytime" Text="A qualquer altura">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaAnytimeBrush}" Glyph="&#xE81E;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Someday" Text="Algum dia">
+                                    <MenuFlyoutItem.Icon><FontIcon Foreground="{ThemeResource TetaSomedayBrush}" Glyph="&#xE7B8;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Click="EditWhen_Click" Tag="Date" Text="Escolher dia...">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8BF;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- The day, when "Escolher dia" is picked. -->
+                    <CalendarDatePicker
+                        x:Name="DatePicker"
+                        Width="130"
+                        AutomationProperties.Name="Dia"
+                        Date="{x:Bind ViewModel.Editor.DateValue, Mode=TwoWay}"
+                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                        FirstDayOfWeek="Monday"
+                        MinDate="{x:Bind ViewModel.Editor.MinDate, Mode=OneWay}"
+                        PlaceholderText="Escolhe o dia"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.IsDateChoice), Mode=OneWay}" />
+
+                    <!-- Lista -->
+                    <DropDownButton AutomationProperties.Name="Lista" Style="{StaticResource SubtlePillDropDownButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8FD;" />
+                            <TextBlock
+                                MaxWidth="140"
+                                FontSize="12"
+                                Text="{x:Bind local:Ui.ListLabel(ViewModel.Editor.Item.ProjectName), Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Opening="ListMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Prazo -->
+                    <DropDownButton AutomationProperties.Name="Prazo" Style="{StaticResource SubtlePillDropDownButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE7C1;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Editor.DeadlineLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Width="220" Spacing="8">
+                                    <TextBlock Style="{StaticResource Caption}" Text="PRAZO" />
+                                    <CalendarDatePicker
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.Name="Dia do prazo"
+                                        Date="{x:Bind ViewModel.Editor.DeadlineValue, Mode=TwoWay}"
+                                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                                        FirstDayOfWeek="Monday"
+                                        MinDate="{x:Bind ViewModel.Editor.DeadlineMinDate, Mode=OneWay}"
+                                        PlaceholderText="Sem prazo" />
+                                    <Button
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.Name="Tirar o prazo"
+                                        Click="ClearDeadline_Click"
+                                        Content="Limpar prazo"
+                                        Style="{StaticResource GhostButton}"
+                                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasDeadline), Mode=OneWay}" />
+                                </StackPanel>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Repetir: completing a repeating task makes the next one; a subtask follows its parent. -->
+                    <DropDownButton
+                        AutomationProperties.Name="Repetir"
+                        Style="{StaticResource SubtlePillDropDownButton}"
+                        Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8EE;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Editor.RepeatLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Opening="RepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Lembrete: while the app is open, Windows shows a notification at the time picked. -->
+                    <DropDownButton AutomationProperties.Name="Lembrete" Style="{StaticResource SubtlePillDropDownButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE7ED;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Editor.ReminderLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Width="240" Spacing="8">
+                                    <TextBlock Style="{StaticResource Caption}" Text="LEMBRETE" />
+                                    <CalendarDatePicker
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.Name="Dia do lembrete"
+                                        Date="{x:Bind ViewModel.Editor.ReminderDate, Mode=TwoWay}"
+                                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"
+                                        FirstDayOfWeek="Monday"
+                                        PlaceholderText="Escolhe o dia" />
+                                    <TimePicker
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.Name="Hora do lembrete"
+                                        ClockIdentifier="24HourClock"
+                                        SelectedTime="{x:Bind ViewModel.Editor.ReminderTime, Mode=TwoWay}" />
+                                    <Button
+                                        HorizontalAlignment="Stretch"
+                                        Click="ClearReminder_Click"
+                                        Content="Tirar o lembrete"
+                                        Style="{StaticResource GhostButton}"
+                                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasReminder), Mode=OneWay}" />
+                                </StackPanel>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Etiquetas: suggests the tags already in use; Enter (or a suggestion) adds one. -->
+                    <DropDownButton AutomationProperties.Name="Etiquetas" Style="{StaticResource SubtlePillDropDownButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8EC;" />
+                            <TextBlock FontSize="12" Text="{x:Bind ViewModel.Editor.TagsLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <Flyout Opened="TagsFlyout_Opened" Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Width="240" Spacing="8">
+                                    <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />
+                                    <AutoSuggestBox
+                                        x:Name="TagBox"
+                                        AutomationProperties.Name="Nova etiqueta"
+                                        LostFocus="TagBox_LostFocus"
+                                        PlaceholderText="Adicionar etiqueta"
+                                        QuerySubmitted="TagBox_QuerySubmitted"
+                                        TextChanged="TagBox_TextChanged"
+                                        UpdateTextOnSelect="True" />
+                                </StackPanel>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <!-- Checklist -->
                     <Button
                         AutomationProperties.Name="Adicionar checklist"
                         Click="AddChecklist_Click"
-                        Style="{StaticResource GhostButton}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontSize="12" Glyph="&#xE710;" />
-                            <TextBlock Text="Adicionar checklist" />
+                        Style="{StaticResource SubtlePillButton}"
+                        ToolTipService.ToolTip="Adicionar uma checklist">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE710;" />
+                            <TextBlock FontSize="12" Text="+ Checklist" />
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </local:WrapPanel>
             </StackPanel>
         </ScrollViewer>
 

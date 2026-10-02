@@ -21,7 +21,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     /// <summary>The task in the pane, or null when the pane is closed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder), nameof(ReminderLabel))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder), nameof(ReminderLabel), nameof(WhenLabel), nameof(DeadlineLabel), nameof(RepeatLabel), nameof(TagsLabel), nameof(HasTags))]
     public partial TodoItem? Item { get; set; }
 
     public bool IsOpen => Item is not null;
@@ -40,8 +40,25 @@ public sealed partial class EditorViewModel : ObservableObject
 
     /// <summary>The "Quando" chip that's picked. Picking "Escolher dia" waits for the day.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDateChoice))]
+    [NotifyPropertyChangedFor(nameof(IsDateChoice), nameof(WhenLabel), nameof(WhenGlyph))]
     public partial WhenChoice When { get; set; }
+
+    /// <summary>The "Quando" button: "Hoje", "Amanhã", the day picked…</summary>
+    public string WhenLabel => WhenDisplay.Label(When, DateConvert.ToDay(DateValue));
+
+    public string WhenGlyph => WhenDisplay.Glyph(When);
+
+    /// <summary>The "Prazo" button: "Prazo", or "Prazo: 12/10".</summary>
+    public string DeadlineLabel => Item?.Deadline is { } d ? $"Prazo: {d.Day:00}/{d.Month:00}" : "Prazo";
+
+    /// <summary>The "Repetir" button: "Repetir", or how often.</summary>
+    public string RepeatLabel => Item is { IsRepeating: true } item ? TaskRepeat.Describe(item.Repeat) : "Repetir";
+
+    /// <summary>The "Etiquetas" button, with how many the task has.</summary>
+    public string TagsLabel => Item is { HasTags: true } item ? $"Etiquetas ({item.TagList.Count})" : "Etiquetas";
+
+    /// <summary>Whether the task has tags, to show their row only then.</summary>
+    public bool HasTags => Item?.HasTags == true;
 
     public bool IsDateChoice => When == WhenChoice.Date;
 
@@ -95,8 +112,8 @@ public sealed partial class EditorViewModel : ObservableObject
 
     public bool HasReminder => Item?.Reminder is not null;
 
-    /// <summary>The "Lembrete" button: the day and time, or "Sem lembrete".</summary>
-    public string ReminderLabel => Item?.Reminder is { } at ? TaskReminders.Describe(at, PtDates.Today()) : "Sem lembrete";
+    /// <summary>The "Lembrete" button: the day and time, or "Lembrete".</summary>
+    public string ReminderLabel => Item?.Reminder is { } at ? TaskReminders.Describe(at, PtDates.Today()) : "Lembrete";
 
     /// <summary>Earliest day for scheduling.</summary>
     public DateTimeOffset MinDate => DateConvert.ToOffset(PtDates.Today())!.Value;
@@ -131,6 +148,7 @@ public sealed partial class EditorViewModel : ObservableObject
         OnPropertyChanged(nameof(MinDate));
         OnPropertyChanged(nameof(DeadlineMinDate));
         OnPropertyChanged(nameof(ReminderLabel));
+        OnPropertyChanged(nameof(DeadlineLabel));
     }
 
     partial void OnItemChanged(TodoItem? oldValue, TodoItem? newValue)
@@ -162,7 +180,15 @@ public sealed partial class EditorViewModel : ObservableObject
             case nameof(TodoItem.When) or nameof(TodoItem.IsEvening) or nameof(TodoItem.ScheduledDate):
                 SyncFromItem();
                 break;
+            case nameof(TodoItem.Repeat):
+                OnPropertyChanged(nameof(RepeatLabel));
+                break;
+            case nameof(TodoItem.Tags):
+                OnPropertyChanged(nameof(TagsLabel));
+                OnPropertyChanged(nameof(HasTags));
+                break;
             case nameof(TodoItem.Deadline):
+                OnPropertyChanged(nameof(DeadlineLabel));
                 OnPropertyChanged(nameof(DeadlineValue));
                 OnPropertyChanged(nameof(HasDeadline));
                 OnPropertyChanged(nameof(DeadlineMinDate));
@@ -190,6 +216,7 @@ public sealed partial class EditorViewModel : ObservableObject
         {
             When = Item is null ? WhenChoice.Inbox : TaskSchedule.ChoiceOf(Item, PtDates.Today()).Choice;
             OnPropertyChanged(nameof(DateValue));
+            OnPropertyChanged(nameof(WhenLabel));
         }
         finally
         {

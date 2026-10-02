@@ -11,7 +11,7 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 
 **Ronda 2, concluir, editar e apagar:**
 - **Concluir** na bolinha. A tarefa fica riscada na lista até ao fim do dia e no dia seguinte passa para o **Registo**, agrupada pelo dia em que a acabaste. Uma tarefa fica concluída sozinha quando todas as suas subtarefas e itens de checklist estão feitos; reabri-la não a volta a fechar.
-- **Editar** clicando na tarefa. Abre-se um painel à direita com os mesmos campos do criador; as alterações gravam-se sozinhas. Em janelas estreitas o painel ocupa o lugar da lista.
+- **Editar** clicando na tarefa. Abre-se um painel à direita no mesmo estilo do criador: o título e as notas, as subtarefas, as checklists e as etiquetas (só aparecem as que a tarefa tem) e, em baixo, os mesmos botões em cápsula (Quando, Lista, Prazo, Repetir, Lembrete, Etiquetas, + Checklist), cada um a mostrar o que a tarefa já tem. As alterações gravam-se sozinhas. Em janelas estreitas o painel ocupa o lugar da lista.
 - **Apagar** manda a tarefa para o **Lixo**, com "Desfazer" no aviso. No Lixo dá para **restaurar**, **apagar de vez** ou **esvaziar** tudo (com confirmação). Uma tarefa que está no Lixo há mais de 30 dias sai sozinha, de vez (as favoritas ficam). O **Registo** guarda as concluídas para sempre.
 - **Virar o dia**: à meia-noite, ou ao acordar o PC, o Hoje, as contagens, "Hoje/Amanhã" e os prazos atualizam-se sem reiniciar.
 

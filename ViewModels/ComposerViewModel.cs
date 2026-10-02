@@ -50,29 +50,9 @@ public sealed partial class ComposerViewModel : ObservableObject
     /// <summary>The list picked for the task, for the "Lista" button.</summary>
     public string ProjectLabel => _findProject(Draft.ProjectId)?.Name ?? "Sem lista";
 
-    public string WhenLabel => Draft.When switch
-    {
-        WhenChoice.Inbox => "Entrada",
-        WhenChoice.Today => "Hoje",
-        WhenChoice.Evening => "Esta noite",
-        WhenChoice.Tomorrow => "Amanhã",
-        WhenChoice.Date => Draft.Date is { } d ? $"{d.Day:00}/{d.Month:00}" : "Escolher dia",
-        WhenChoice.Anytime => "A qualquer altura",
-        WhenChoice.Someday => "Algum dia",
-        _ => "Quando",
-    };
+    public string WhenLabel => WhenDisplay.Label(Draft.When, Draft.Date);
 
-    public string WhenGlyph => Draft.When switch
-    {
-        WhenChoice.Inbox => "\uE715",
-        WhenChoice.Today => "\uE735",
-        WhenChoice.Evening => "\uE708",
-        WhenChoice.Tomorrow => "\uE787",
-        WhenChoice.Date => "\uE8BF",
-        WhenChoice.Anytime => "\uE81E",
-        WhenChoice.Someday => "\uE7B8",
-        _ => "\uE787",
-    };
+    public string WhenGlyph => WhenDisplay.Glyph(Draft.When);
 
     public string DeadlineLabel => Draft.Deadline is { } d ? $"Prazo: {d.Day:00}/{d.Month:00}" : "Prazo";
 
