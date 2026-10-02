@@ -530,7 +530,8 @@ if ((($lists | ForEach-Object Name) -join ',') -ne 'Trabalho') {
     exit 1
 }
 $washing = $items | Where-Object Title -eq 'Lavar loica'
-if (-not $washing -or -not $washing.IsTrashed -or $washing.ProjectId -or $washing.Tags -ne '#casa') {
+# (Its tag is checked below: #casa was renamed #lar on the way.)
+if (-not $washing -or -not $washing.IsTrashed -or $washing.ProjectId) {
     Write-Host '::error::The deleted list''s task was not saved in the trash, without its list.'
     exit 1
 }
