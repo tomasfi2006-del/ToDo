@@ -240,8 +240,15 @@ Start-Sleep -Milliseconds 500
 Invoke-Button $app 'Concluir Comprar pao e leite'
 Save-Screenshot '06-completed'
 Show-State $app 'after completing'
-if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'A task completed today left its list.' }
 if (-not (Find-Named $app $Types::Button 'Reabrir Comprar pao e leite')) { Fail $app 'The task does not show as completed.' }
+
+# On a screen this narrow the pane takes the list's place, so close it to see the list again.
+Invoke-Button $app 'Fechar'
+Save-Screenshot '06b-closed'
+Show-State $app 'pane closed'
+Test-Overlaps $app 'Pane closed'
+if (-not (Find-Row $app 'Comprar pao')) { Fail $app 'A task completed today left its list.' }
+if (-not (Find-Named $app $Types::Button 'Reabrir Comprar pao e leite')) { Fail $app 'The row does not show the task as completed.' }
 
 # 4. Create another task and delete it from the pane: it leaves the list and shows in the trash.
 Send-Keys $app '^n'
