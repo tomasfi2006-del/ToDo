@@ -1250,6 +1250,7 @@
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
                                     <AutoSuggestBox
+                                        AutomationProperties.Name="Nova etiqueta"
                                         PlaceholderText="Adicionar etiqueta"
                                         QuerySubmitted="ComposerTag_QuerySubmitted"
                                         Text="{x:Bind ViewModel.Composer.Draft.PendingTag, Mode=TwoWay}"

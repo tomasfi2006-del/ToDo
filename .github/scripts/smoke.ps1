@@ -265,13 +265,40 @@ function New-List([System.Diagnostics.Process] $p, [string] $name) {
     if (-not (Find-Nav $p $name)) { Fail $p "The list '$name' is not in the menu." }
 }
 
+# The composer's tag box sits in the flyout of its "Etiquetas" button. A flyout can open in a
+# window of its own, so look on the whole desktop if it isn't in the app's.
+function Open-ComposerTagBox([System.Diagnostics.Process] $p) {
+    Open-DropDown $p 'Etiquetas'
+    $box = Find-Fields $p 'Nova etiqueta' | Select-Object -First 1
+    if (-not $box) {
+        $condition = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $Types::Edit),
+            [System.Windows.Automation.PropertyCondition]::new($UIA::NameProperty, 'Nova etiqueta'))
+        $box = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    if (-not $box) { Fail $p 'No tag box in the composer.' }
+    $box
+}
+
+# Closes the flyout, so it doesn't stay over the list once the composer closes. What's typed
+# in the box still counts when the task is created.
+function Close-ComposerTagBox([System.Diagnostics.Process] $p) {
+    $button = Find-All $p $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq 'Etiquetas' } | Select-Object -First 1
+    try { $button.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse() }
+    catch { Write-Host "::warning::Could not close the tag flyout: $_" }
+    Start-Sleep -Milliseconds 500
+}
+
 # Creates a task through the composer's fields and its button.
 function New-Task([System.Diagnostics.Process] $p, [string] $title, [string] $tags = '') {
     Invoke-Button $p 'Nova tarefa'
     $box = Find-Named $p $Types::Edit 'Título da tarefa'
     if (-not $box) { Fail $p 'The composer did not open.' }
     Set-Value $box $title
-    if ($tags) { Set-Value (Find-All $p $Types::Edit -Offscreen | Where-Object { $_.Current.Name -eq 'Etiquetas' } | Select-Object -First 1) $tags }
+    if ($tags) {
+        Set-Value (Open-ComposerTagBox $p) $tags
+        Close-ComposerTagBox $p
+    }
     Invoke-Button $p 'Criar tarefa'
     if (-not (Find-Row $p $title)) { Fail $p "The task '$title' is not in the list." }
 }
@@ -517,14 +544,14 @@ if (-not (Find-Row $app 'Viagem')) { Fail $app 'Ticking an item on the row chang
 # "Etiquetas" in the menu renames and recolours a tag on every task.
 Invoke-Button $app 'Nova tarefa'
 Set-Value (Find-Named $app $Types::Edit 'Título da tarefa') 'Praia'
-$tagBox = Find-Fields $app 'Etiquetas' | Select-Object -First 1
-if (-not $tagBox) { Fail $app 'No tag box in the composer.' }
+$tagBox = Open-ComposerTagBox $app
 Set-Value $tagBox 'ca'
 Start-Sleep -Milliseconds 800
 Save-Screenshot '15d-tag-suggestions'
 if (Find-All $app $Types::ListItem -Offscreen | Where-Object { $_.Current.Name -eq 'casa' }) { Write-Host 'The tag box suggests #casa.' }
 else { Write-Host '::warning::No suggestion for "ca" showed (the text may not count as typing here).' }
 Set-Value $tagBox 'ferias'
+Close-ComposerTagBox $app
 Invoke-Button $app 'Criar tarefa'
 if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq '#ferias' })) { Fail $app 'The new tag does not show on the row.' }
 Select-Item (Find-Row $app 'Praia')
