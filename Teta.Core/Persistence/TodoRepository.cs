@@ -213,6 +213,7 @@ public sealed class TodoRepository
             IsDone = d.IsDone,
             CompletedAt = d.CompletedAt,
             IsTrashed = d.IsTrashed,
+            TrashedAt = d.IsTrashed ? d.TrashedAt : null,
             ProjectId = d.ProjectId,
         };
         if (d.Checklist is not null)
@@ -236,6 +237,7 @@ public sealed class TodoRepository
         IsDone = i.IsDone,
         CompletedAt = i.CompletedAt,
         IsTrashed = i.IsTrashed,
+        TrashedAt = i.TrashedAt,
         ProjectId = i.ProjectId,
         Checklist = i.Checklist.Count == 0 ? null : i.Checklist.Select(c => new ChecklistData { Text = c.Text, IsDone = c.IsDone }).ToList(),
     };

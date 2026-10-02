@@ -60,6 +60,10 @@ public partial class TodoItem : ObservableObject
     [ObservableProperty]
     public partial bool IsTrashed { get; set; }
 
+    /// <summary>When it went to the trash, so the trash can show the latest first.</summary>
+    [ObservableProperty]
+    public partial DateTimeOffset? TrashedAt { get; set; }
+
     /// <summary>Kept from older data files; lists come back in a later round.</summary>
     [ObservableProperty]
     public partial Guid? ProjectId { get; set; }
@@ -80,6 +84,38 @@ public partial class TodoItem : ObservableObject
 
     /// <summary>The deadline is today or already past.</summary>
     public bool IsDeadlineDue => Deadline is { } d && d <= PtDates.Today();
+
+    /// <summary>The local day it was completed, or null if it isn't (or the day was never recorded).</summary>
+    public DateOnly? CompletedOn => IsDone && CompletedAt is { } c ? DateOnly.FromDateTime(c.LocalDateTime) : null;
+
+    /// <summary>Completes the task, or opens it again.</summary>
+    public void SetDone(bool done, DateTimeOffset now)
+    {
+        IsDone = done;
+        CompletedAt = done ? now : null;
+    }
+
+    public void MoveToTrash(DateTimeOffset now)
+    {
+        IsTrashed = true;
+        TrashedAt = now;
+    }
+
+    public void Restore()
+    {
+        IsTrashed = false;
+        TrashedAt = null;
+    }
+
+    /// <summary>The day changed: labels that say "Hoje" or "Amanhã" need to be read again.</summary>
+    public void RefreshDates()
+    {
+        if (HasDeadline)
+        {
+            OnPropertyChanged(nameof(DeadlineText));
+            OnPropertyChanged(nameof(IsDeadlineDue));
+        }
+    }
 
     private void OnChecklistChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

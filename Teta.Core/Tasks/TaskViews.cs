@@ -8,10 +8,22 @@ public enum ViewKind { Inbox, Today, Upcoming, Anytime, Someday, Logbook, Trash 
 /// <summary>A run of tasks in a list, under a heading when <see cref="Title"/> is set.</summary>
 public sealed record TaskSection(string Key, string? Title, bool IsEvening, IReadOnlyList<TodoItem> Items);
 
-/// <summary>Which open tasks each list shows, and in what sections. Each task is in exactly one list.</summary>
+/// <summary>
+/// Which tasks each list shows, and in what sections. Each task is in exactly one list: its
+/// "Quando" list while open, and also on the day it was completed (struck through, like Things);
+/// from the next day on, the Logbook. Trashed tasks are only in the Trash.
+/// </summary>
 public static class TaskViews
 {
     public static bool IsOpen(TodoItem item) => !item.IsDone && !item.IsTrashed;
+
+    /// <summary>Shown in its "Quando" list: open, or completed today.</summary>
+    public static bool IsInLists(TodoItem item, DateOnly today) =>
+        !item.IsTrashed && (!item.IsDone || item.CompletedOn >= today);
+
+    /// <summary>Completed before today. A completed task with no recorded day counts as old.</summary>
+    public static bool IsInLogbook(TodoItem item, DateOnly today) =>
+        !item.IsTrashed && item.IsDone && !(item.CompletedOn >= today);
 
     /// <summary>The list a task shows in: its "Quando", except that a scheduled task moves to Today when its day comes.</summary>
     public static ViewKind ViewOf(TodoItem item, DateOnly today) => item.When switch
@@ -25,12 +37,17 @@ public static class TaskViews
         _ => ViewKind.Inbox,
     };
 
-    public static bool Shows(ViewKind view, TodoItem item, DateOnly today) =>
-        IsOpen(item) && view is not (ViewKind.Logbook or ViewKind.Trash) && ViewOf(item, today) == view;
+    public static bool Shows(ViewKind view, TodoItem item, DateOnly today) => view switch
+    {
+        ViewKind.Trash => item.IsTrashed,
+        ViewKind.Logbook => IsInLogbook(item, today),
+        _ => IsInLists(item, today) && ViewOf(item, today) == view,
+    };
 
     /// <summary>
-    /// The sections of <paramref name="view"/>, in creation order: Today puts evening tasks under
-    /// "Esta noite", Upcoming groups by day. Empty sections are left out.
+    /// The sections of <paramref name="view"/>. Lists keep creation order: Today puts evening tasks
+    /// under "Esta noite", Upcoming groups by day. The Logbook groups by the day tasks were completed
+    /// and the Trash lists the latest first. Empty sections are left out.
     /// </summary>
     public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today)
     {
@@ -57,6 +74,21 @@ public static class TaskViews
                         false,
                         g.ToList()))
                     .ToList();
+
+            case ViewKind.Logbook:
+                return shown
+                    .OrderByDescending(i => i.CompletedAt ?? DateTimeOffset.MinValue)
+                    .GroupBy(i => i.CompletedOn)
+                    .Select(g => new TaskSection(
+                        g.Key is { } done ? done.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "undated",
+                        g.Key is { } d ? PtDates.Capitalize(PtDates.Relative(d, today, longForm: true)) : "Sem data",
+                        false,
+                        g.ToList()))
+                    .ToList();
+
+            case ViewKind.Trash:
+                shown = shown.OrderByDescending(i => i.TrashedAt ?? DateTimeOffset.MinValue).ToList();
+                return shown.Count > 0 ? [new TaskSection("all", null, false, shown)] : [];
 
             default:
                 return shown.Count > 0 ? [new TaskSection("all", null, false, shown)] : [];

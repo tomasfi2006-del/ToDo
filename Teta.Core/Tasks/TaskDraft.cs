@@ -100,36 +100,7 @@ public sealed partial class TaskDraft : ObservableObject
             Deadline = Deadline,
         };
 
-        switch (When)
-        {
-            case WhenChoice.Today:
-                item.When = WhenKind.Today;
-                break;
-            case WhenChoice.Evening:
-                item.When = WhenKind.Today;
-                item.IsEvening = true;
-                break;
-            case WhenChoice.Tomorrow:
-                item.When = WhenKind.Upcoming;
-                item.ScheduledDate = today.AddDays(1);
-                break;
-            case WhenChoice.Date when Date == today:
-                item.When = WhenKind.Today;
-                break;
-            case WhenChoice.Date:
-                item.When = WhenKind.Upcoming;
-                item.ScheduledDate = Date;
-                break;
-            case WhenChoice.Anytime:
-                item.When = WhenKind.Anytime;
-                break;
-            case WhenChoice.Someday:
-                item.When = WhenKind.Someday;
-                break;
-            default:
-                item.When = WhenKind.Inbox;
-                break;
-        }
+        TaskSchedule.Apply(item, When, Date, today);
 
         foreach (var entry in Checklist)
         {

@@ -41,6 +41,7 @@ public sealed class TodoData
     public bool IsDone { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public bool IsTrashed { get; set; }
+    public DateTimeOffset? TrashedAt { get; set; }
     public Guid? ProjectId { get; set; }
     public List<ChecklistData>? Checklist { get; set; }
 }
