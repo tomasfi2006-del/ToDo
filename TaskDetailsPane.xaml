@@ -220,44 +220,56 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Completing a repeating task makes the next one; a subtask comes along with its parent. -->
-                <StackPanel Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
-                    <TextBlock Style="{StaticResource Caption}" Text="REPETIR" />
-                    <DropDownButton AutomationProperties.Name="Repetir">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontSize="13" Glyph="&#xE8EE;" />
-                            <TextBlock Text="{x:Bind local:Ui.RepeatLabel(ViewModel.Editor.Item.Repeat), Mode=OneWay}" />
-                        </StackPanel>
-                        <DropDownButton.Flyout>
-                            <MenuFlyout Opening="RepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
-                        </DropDownButton.Flyout>
-                    </DropDownButton>
-                </StackPanel>
-
-                <!-- While the app is open, Windows shows a notification at the time picked. -->
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource Caption}" Text="LEMBRETE" />
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <CalendarDatePicker
-                            AutomationProperties.Name="Dia do lembrete"
-                            Date="{x:Bind ViewModel.Editor.ReminderDate, Mode=TwoWay}"
-                            FirstDayOfWeek="Monday"
-                            PlaceholderText="Sem lembrete" />
-                        <Button
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="Tirar o lembrete"
-                            Click="ClearReminder_Click"
-                            Style="{StaticResource GhostButton}"
-                            ToolTipService.ToolTip="Tirar o lembrete"
-                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasReminder), Mode=OneWay}">
-                            <FontIcon FontSize="10" Glyph="&#xE711;" />
-                        </Button>
+                <!-- Repeating and the reminder share a line, so the subtasks below stay in view. -->
+                <local:WrapPanel HorizontalSpacing="16" VerticalSpacing="12">
+                    <!-- Completing a repeating task makes the next one; a subtask comes along with its parent. -->
+                    <StackPanel Visibility="{x:Bind local:Ui.Collapsed(ViewModel.Editor.Item.IsSubtask), Mode=OneWay}">
+                        <TextBlock Style="{StaticResource Caption}" Text="REPETIR" />
+                        <DropDownButton AutomationProperties.Name="Repetir">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE8EE;" />
+                                <TextBlock Text="{x:Bind local:Ui.RepeatLabel(ViewModel.Editor.Item.Repeat), Mode=OneWay}" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout Opening="RepeatMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
                     </StackPanel>
-                    <TimePicker
-                        AutomationProperties.Name="Hora do lembrete"
-                        ClockIdentifier="24HourClock"
-                        SelectedTime="{x:Bind ViewModel.Editor.ReminderTime, Mode=TwoWay}" />
-                </StackPanel>
+
+                    <!-- While the app is open, Windows shows a notification at the time picked. -->
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="LEMBRETE" />
+                        <DropDownButton AutomationProperties.Name="Lembrete">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="13" Glyph="&#xE7ED;" />
+                                <TextBlock Text="{x:Bind ViewModel.Editor.ReminderLabel, Mode=OneWay}" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <StackPanel Spacing="8" Width="240">
+                                        <CalendarDatePicker
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="Dia do lembrete"
+                                            Date="{x:Bind ViewModel.Editor.ReminderDate, Mode=TwoWay}"
+                                            FirstDayOfWeek="Monday"
+                                            PlaceholderText="Escolhe o dia" />
+                                        <TimePicker
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="Hora do lembrete"
+                                            ClockIdentifier="24HourClock"
+                                            SelectedTime="{x:Bind ViewModel.Editor.ReminderTime, Mode=TwoWay}" />
+                                        <Button
+                                            HorizontalAlignment="Stretch"
+                                            Click="ClearReminder_Click"
+                                            Content="Tirar o lembrete"
+                                            Style="{StaticResource GhostButton}"
+                                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasReminder), Mode=OneWay}" />
+                                    </StackPanel>
+                                </Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                </local:WrapPanel>
 
                 <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ETIQUETAS" />

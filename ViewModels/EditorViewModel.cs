@@ -21,7 +21,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     /// <summary>The task in the pane, or null when the pane is closed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder), nameof(ReminderLabel))]
     public partial TodoItem? Item { get; set; }
 
     public bool IsOpen => Item is not null;
@@ -95,6 +95,9 @@ public sealed partial class EditorViewModel : ObservableObject
 
     public bool HasReminder => Item?.Reminder is not null;
 
+    /// <summary>The "Lembrete" button: the day and time, or "Sem lembrete".</summary>
+    public string ReminderLabel => Item?.Reminder is { } at ? TaskReminders.Describe(at, PtDates.Today()) : "Sem lembrete";
+
     /// <summary>Earliest day for scheduling.</summary>
     public DateTimeOffset MinDate => DateConvert.ToOffset(PtDates.Today())!.Value;
 
@@ -127,6 +130,7 @@ public sealed partial class EditorViewModel : ObservableObject
         SyncFromItem();
         OnPropertyChanged(nameof(MinDate));
         OnPropertyChanged(nameof(DeadlineMinDate));
+        OnPropertyChanged(nameof(ReminderLabel));
     }
 
     partial void OnItemChanged(TodoItem? oldValue, TodoItem? newValue)
@@ -170,6 +174,7 @@ public sealed partial class EditorViewModel : ObservableObject
                 OnPropertyChanged(nameof(ReminderDate));
                 OnPropertyChanged(nameof(ReminderTime));
                 OnPropertyChanged(nameof(HasReminder));
+                OnPropertyChanged(nameof(ReminderLabel));
                 break;
             case nameof(TodoItem.IsFavorite):
                 OnPropertyChanged(nameof(IsFavorite));

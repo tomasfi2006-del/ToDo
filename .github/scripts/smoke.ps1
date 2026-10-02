@@ -594,7 +594,8 @@ Assert-Running $app 'while editing tags'
 # 10d. Subtasks: add one from the pane; it sits indented under its parent, and completing the
 # parent completes it.
 Select-Item (Find-Row $app 'Viagem')
-$newSubtask = Find-Named $app $Types::Edit 'Nova subtarefa'
+# The field can sit below the pane's fold; it works there just the same.
+$newSubtask = Find-Fields $app 'Nova subtarefa' | Select-Object -First 1
 if (-not $newSubtask) { Fail $app 'No "Nova subtarefa" in the pane.' }
 Set-Value $newSubtask 'Bilhetes'
 $newSubtask.SetFocus()
