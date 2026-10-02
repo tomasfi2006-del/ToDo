@@ -79,6 +79,13 @@ public sealed partial class EditorViewModel : ObservableObject
             TaskSchedule.Apply(Item, choice, null, PtDates.Today());
     }
 
+    /// <summary>Puts the task in a list, or takes it out with null. A task leaving the Inbox becomes "A qualquer altura".</summary>
+    public void ChooseProject(Project? project)
+    {
+        if (Item is not null)
+            TaskSchedule.AssignProject(Item, project?.Id);
+    }
+
     public void Close() => Item = null;
 
     /// <summary>The day changed: "Amanhã" may now be "Hoje", and the pickers start a day later.</summary>

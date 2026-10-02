@@ -54,7 +54,10 @@ public sealed partial class MainPage : Page
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.View))
+            {
                 ApplyViewState();
+                SyncNavSelection();
+            }
             else if (e.PropertyName == nameof(MainViewModel.IsNoticeOpen) && ViewModel.IsNoticeOpen)
             {
                 _noticeTimer.Stop();
@@ -78,8 +81,16 @@ public sealed partial class MainPage : Page
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if ((args.SelectedItem as NavigationViewItem)?.Tag is string tag && Enum.TryParse<ViewKind>(tag, out var view))
+        if ((args.SelectedItem as NavigationViewItem)?.Tag is string tag && Enum.TryParse<ViewKind>(tag, out var view) && view != ViewModel.View)
             ViewModel.Navigate(view);
+    }
+
+    // The menu follows the list on screen when code changes it (the notice's "Ver", say).
+    private void SyncNavSelection()
+    {
+        var tag = ViewModel.View.ToString();
+        if (Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item && !ReferenceEquals(Nav.SelectedItem, item))
+            Nav.SelectedItem = item;
     }
 
     // One visual state per list (see ViewStates in the XAML): it colours the header icon.
@@ -330,11 +341,8 @@ public sealed partial class MainPage : Page
 
     private void NoticeAction_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.RunNoticeAction() is not { } view)
-            return;
-        var tag = view.ToString();
-        if (Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item)
-            Nav.SelectedItem = item;
+        if (ViewModel.RunNoticeAction() is { } target)
+            ViewModel.Navigate(target.View, target.Project);
     }
 
     private static bool IsDown(VirtualKey key) =>

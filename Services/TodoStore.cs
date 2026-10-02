@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Teta.Models;
 using Teta.Persistence;
+using Teta.Tasks;
 
 namespace Teta.Services;
 
@@ -14,8 +16,8 @@ public sealed class ItemChangedEventArgs(TodoItem item, string property) : Event
 }
 
 /// <summary>
-/// Owns every task. The data file is read off the UI thread as soon as the store is created;
-/// saves are debounced, snapshotted on the UI thread and written in the background, in order.
+/// Owns every task and list. The data file is read off the UI thread as soon as the store is
+/// created; saves are debounced, snapshotted on the UI thread and written in the background, in order.
 /// </summary>
 public sealed class TodoStore
 {
@@ -51,6 +53,9 @@ public sealed class TodoStore
 
     public IReadOnlyList<TodoItem> Items => _items;
 
+    /// <summary>The user's own lists, in the order they were made. Change them through the methods below.</summary>
+    public ObservableCollection<Project> Projects { get; } = [];
+
     /// <summary>Completes once the data file has been read, or found missing or damaged. Never faults.</summary>
     public Task Ready { get; }
 
@@ -79,10 +84,38 @@ public sealed class TodoStore
     {
         if (!IsReady)
             throw new InvalidOperationException("Tasks can't be added before the data file is read.");
+        item.ProjectName = NameOf(item.ProjectId);
         item.PropertyChanged += OnItemPropertyChanged;
         _items.Add(item);
         ScheduleSave();
         ItemAdded?.Invoke(this, item);
+    }
+
+    /// <summary>The list with this id, if there is one.</summary>
+    public Project? FindProject(Guid? id) => id is { } key ? Projects.FirstOrDefault(p => p.Id == key) : null;
+
+    /// <summary>Makes a list. Check the name with <see cref="ListNames.Check"/> first.</summary>
+    public Project AddProject(string name)
+    {
+        if (!IsReady)
+            throw new InvalidOperationException("Lists can't be added before the data file is read.");
+        var project = new Project { Name = ListNames.Clean(name), CreatedAt = DateTimeOffset.Now };
+        project.PropertyChanged += OnProjectPropertyChanged;
+        Projects.Add(project);
+        ScheduleSave();
+        return project;
+    }
+
+    /// <summary>Renames a list. Check the name with <see cref="ListNames.Check"/> first.</summary>
+    public void RenameProject(Project project, string name) => project.Name = ListNames.Clean(name);
+
+    /// <summary>Deletes a list; its tasks go to the trash. Returns how many did.</summary>
+    public int DeleteProject(Project project)
+    {
+        project.PropertyChanged -= OnProjectPropertyChanged;
+        var trashed = ProjectOps.Delete(project, Projects, _items, DateTimeOffset.Now);
+        ScheduleSave();
+        return trashed;
     }
 
     /// <summary>Deletes tasks for good.</summary>
@@ -127,8 +160,16 @@ public sealed class TodoStore
             result = new LoadResult(LoadStatus.Unreadable, []);
         }
 
+        foreach (var project in result.Projects)
+        {
+            project.PropertyChanged += OnProjectPropertyChanged;
+            Projects.Add(project);
+        }
         foreach (var item in result.Items)
+        {
+            item.ProjectName = NameOf(item.ProjectId);
             item.PropertyChanged += OnItemPropertyChanged;
+        }
         _items.AddRange(result.Items);
         LoadStatus = result.Status;
         BackupPath = result.BackupPath;
@@ -139,9 +180,24 @@ public sealed class TodoStore
     {
         if (sender is not TodoItem item || e.PropertyName is null || !StoredProperties.Contains(e.PropertyName))
             return;
+        if (e.PropertyName == nameof(TodoItem.ProjectId))
+            item.ProjectName = NameOf(item.ProjectId);
         ScheduleSave();
         ItemChanged?.Invoke(this, new ItemChangedEventArgs(item, e.PropertyName));
     }
+
+    // A renamed list renames the label on each of its tasks.
+    private void OnProjectPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not Project project || e.PropertyName != nameof(Project.Name))
+            return;
+        foreach (var item in _items)
+            if (item.ProjectId == project.Id)
+                item.ProjectName = project.Name;
+        ScheduleSave();
+    }
+
+    private string NameOf(Guid? projectId) => FindProject(projectId)?.Name ?? "";
 
     private void ScheduleSave()
     {
@@ -159,7 +215,7 @@ public sealed class TodoStore
         _unsaved = false;
 
         // Copying is cheap and must happen here, where the items change; the disk work isn't.
-        var snapshot = _repository.Snapshot(_items);
+        var snapshot = _repository.Snapshot(_items, Projects);
         _writes = _writes.ContinueWith(_ =>
         {
             SaveResult result;

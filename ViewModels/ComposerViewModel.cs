@@ -11,8 +11,12 @@ namespace Teta.ViewModels;
 /// </summary>
 public sealed partial class ComposerViewModel : ObservableObject
 {
-    public ComposerViewModel()
+    private readonly Func<Guid?, Project?> _findProject;
+
+    /// <param name="findProject">Finds a list by id, to name the one picked.</param>
+    public ComposerViewModel(Func<Guid?, Project?> findProject)
     {
+        _findProject = findProject;
         Error = "";
         Draft.PropertyChanged += OnDraftChanged;
         Revalidate();
@@ -38,6 +42,9 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     public bool HasDeadline => Draft.Deadline is not null;
 
+    /// <summary>The list picked for the task, for the "Lista" button.</summary>
+    public string ProjectLabel => _findProject(Draft.ProjectId)?.Name ?? "Sem lista";
+
     // CalendarDatePicker works in DateTimeOffset; the draft in plain days.
     public DateTimeOffset? DateValue
     {
@@ -60,6 +67,9 @@ public sealed partial class ComposerViewModel : ObservableObject
         Error = problem is DraftProblem.None or DraftProblem.MissingTitle ? "" : TaskDraft.Describe(problem);
         CanCreate = IsReady && problem == DraftProblem.None;
     }
+
+    /// <summary>A list was renamed or deleted.</summary>
+    public void RefreshProject() => OnPropertyChanged(nameof(ProjectLabel));
 
     /// <summary>The day changed: the pickers start a day later and "past" moves on.</summary>
     public void RefreshDates()
@@ -84,6 +94,9 @@ public sealed partial class ComposerViewModel : ObservableObject
                 OnPropertyChanged(nameof(DeadlineValue));
                 OnPropertyChanged(nameof(HasDeadline));
                 break;
+            case nameof(TaskDraft.ProjectId):
+                OnPropertyChanged(nameof(ProjectLabel));
+                return;
             case nameof(TaskDraft.Title) or nameof(TaskDraft.Notes):
                 break;
             default:

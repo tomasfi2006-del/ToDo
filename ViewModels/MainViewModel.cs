@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
@@ -11,9 +13,12 @@ using Teta.Tasks;
 namespace Teta.ViewModels;
 
 /// <summary>What the button on the notice does.</summary>
-public enum NoticeAction { Show, Undo }
+public enum NoticeAction { None, Show, Undo }
 
-/// <summary>State behind the main page: the current list, its rows, the composer and the details pane.</summary>
+/// <summary>
+/// State behind the main page: the list on screen (or the search results), its rows and tags,
+/// the user's lists in the menu, the composer and the details pane.
+/// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
     // Changes to these can move a task between lists; anything else only touches its own row.
@@ -21,24 +26,42 @@ public sealed partial class MainViewModel : ObservableObject
     [
         nameof(TodoItem.When), nameof(TodoItem.ScheduledDate), nameof(TodoItem.IsEvening),
         nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt),
+        nameof(TodoItem.ProjectId),
     ];
+
+    private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly Dictionary<string, GroupHeader> _headers = [];
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _dayTimer;
+    private readonly DispatcherQueueTimer _searchTimer;
+    private Dictionary<Guid, (int Done, int Total)> _progress = [];
     private DateOnly _today = PtDates.Today();
     private bool _refreshQueued;
     private TodoItem? _undoItem;
 
+    // The tag the list is filtered by, without the '#'.
+    private string? _activeTag;
+
     public MainViewModel(TodoStore store)
     {
         Store = store;
+        Composer = new ComposerViewModel(Store.FindProject);
         _dispatcher = DispatcherQueue.GetForCurrentThread();
-        Title = Glyph = Subtitle = EmptyTitle = EmptyHint = Notice = NoticeActionLabel = Status = "";
+
+        // Searching waits for a pause in typing, so each key doesn't rebuild the list.
+        _searchTimer = _dispatcher.CreateTimer();
+        _searchTimer.Interval = SearchDelay;
+        _searchTimer.IsRepeating = false;
+        _searchTimer.Tick += (_, _) => RunSearch();
+
+        Title = Glyph = Subtitle = EmptyTitle = EmptyHint = Notice = NoticeActionLabel = Status = SearchText = "";
         Store.ItemAdded += (_, _) => Refresh(reset: false);
         Store.ItemChanged += OnItemChanged;
         Store.ItemsRemoved += (_, _) => Refresh(reset: false);
         Store.SaveStateChanged += (_, _) => DescribeStatus();
+        Store.Projects.CollectionChanged += OnProjectsChanged;
+        SyncLists();
 
         // Checked every minute rather than timed for midnight, so waking from sleep is caught too.
         _dayTimer = _dispatcher.CreateTimer();
@@ -58,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public TodoStore Store { get; }
 
-    public ComposerViewModel Composer { get; } = new();
+    public ComposerViewModel Composer { get; }
 
     /// <summary>The details pane; its <see cref="EditorViewModel.Item"/> is the selected task.</summary>
     public EditorViewModel Editor { get; } = new();
@@ -66,11 +89,41 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Flat list of <see cref="GroupHeader"/> and <see cref="TodoItem"/> rows.</summary>
     public RowCollection<object> Rows { get; } = [];
 
+    /// <summary>The user's own lists, for the side menu.</summary>
+    public ObservableCollection<ListEntry> Lists { get; } = [];
+
+    /// <summary>The tags in the list on screen, for the bar above it.</summary>
+    public ObservableCollection<TagChip> Tags { get; } = [];
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrashView))]
+    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks))]
     public partial ViewKind View { get; set; }
 
-    public bool IsTrashView => View == ViewKind.Trash;
+    /// <summary>The list on screen when <see cref="View"/> is <see cref="ViewKind.Project"/>.</summary>
+    [ObservableProperty]
+    public partial Project? CurrentProject { get; set; }
+
+    /// <summary>What's in the search box. Results come a moment after typing stops.</summary>
+    [ObservableProperty]
+    public partial string SearchText { get; set; }
+
+    /// <summary>Search results are on screen instead of <see cref="View"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks))]
+    public partial bool IsSearching { get; set; }
+
+    /// <summary>The Trash is on screen.</summary>
+    public bool IsTrashView => View == ViewKind.Trash && !IsSearching;
+
+    /// <summary>One of the user's own lists is on screen.</summary>
+    public bool IsProjectView => View == ViewKind.Project && !IsSearching;
+
+    /// <summary>"Nova tarefa" fits what's on screen: not the Trash, not search results.</summary>
+    public bool CanAddTasks => View != ViewKind.Trash && !IsSearching;
+
+    /// <summary>The list on screen has tags to filter by.</summary>
+    [ObservableProperty]
+    public partial bool HasTags { get; set; }
 
     /// <summary>How many tasks are in the trash, for "Esvaziar lixo".</summary>
     [ObservableProperty]
@@ -110,8 +163,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The list <see cref="Notice"/> refers to.</summary>
     public ViewKind NoticeView { get; private set; }
 
+    /// <summary>The user's list <see cref="Notice"/> refers to, when <see cref="NoticeView"/> is <see cref="ViewKind.Project"/>.</summary>
+    public Project? NoticeProject { get; private set; }
+
     public NoticeAction NoticeAction { get; private set; }
 
+    /// <summary>The notice's button, or empty for none.</summary>
     [ObservableProperty]
     public partial string NoticeActionLabel { get; set; }
 
@@ -125,11 +182,17 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial InfoBarSeverity StatusSeverity { get; set; }
 
-    public void Navigate(ViewKind view)
+    /// <summary>Shows a list; for <see cref="ViewKind.Project"/>, the user's list <paramref name="project"/>.</summary>
+    public void Navigate(ViewKind view, Project? project = null)
     {
+        if (view == ViewKind.Project && (project is null || !Store.Projects.Contains(project)))
+            view = ViewKind.Today;
         // The draft is kept: opening the composer again brings it back.
         Composer.IsOpen = false;
         Editor.Close();
+        _activeTag = null;
+        ClearSearch();
+        CurrentProject = view == ViewKind.Project ? project : null;
         View = view;
         Refresh(reset: true);
     }
@@ -152,7 +215,7 @@ public sealed partial class MainViewModel : ObservableObject
             Editor.Close();
         item.MoveToTrash(DateTimeOffset.Now);
         _undoItem = item;
-        ShowNotice("Tarefa apagada.", NoticeAction.Undo, View);
+        ShowNotice("Tarefa apagada.", NoticeAction.Undo, View, CurrentProject);
     }
 
     public void Restore(TodoItem item)
@@ -161,7 +224,7 @@ public sealed partial class MainViewModel : ObservableObject
             Editor.Close();
         item.Restore();
         var target = TaskViews.IsInLogbook(item, _today) ? ViewKind.Logbook : TaskViews.ViewOf(item, _today);
-        ShowNotice($"Tarefa restaurada em «{ViewTitle(target)}».", NoticeAction.Show, target);
+        ShowNotice($"Tarefa restaurada em «{TaskViews.Title(target)}».", NoticeAction.Show, target);
     }
 
     public void DeletePermanently(TodoItem item)
@@ -179,24 +242,83 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Runs the notice's button. Returns the list to show, if the button was "Ver".</summary>
-    public ViewKind? RunNoticeAction()
+    public (ViewKind View, Project? Project)? RunNoticeAction()
     {
         IsNoticeOpen = false;
         if (NoticeAction == NoticeAction.Show)
-            return NoticeView;
-        if (_undoItem is { IsTrashed: true } item)
+            return (NoticeView, NoticeProject);
+        if (NoticeAction == NoticeAction.Undo && _undoItem is { IsTrashed: true } item)
             item.Restore();
         _undoItem = null;
         return null;
     }
 
+    /// <summary>Makes a list. Check the name with <see cref="ListNames.Check"/> first.</summary>
+    public Project? AddProject(string name) => Store.IsReady ? Store.AddProject(name) : null;
+
+    /// <summary>Renames a list. Check the name with <see cref="ListNames.Check"/> first.</summary>
+    public void RenameProject(Project project, string name)
+    {
+        Store.RenameProject(project, name);
+        Composer.RefreshProject();
+        if (project == CurrentProject)
+            Refresh(reset: false);
+    }
+
+    /// <summary>Deletes a list. Its tasks go to the trash, without the list.</summary>
+    public void DeleteProject(Project project)
+    {
+        if (Editor.Item?.ProjectId == project.Id)
+            Editor.Close();
+        if (Composer.Draft.ProjectId == project.Id)
+            Composer.Draft.ProjectId = null;
+        if (project == CurrentProject)
+            Navigate(ViewKind.Today);
+
+        var name = project.Name;
+        var trashed = Store.DeleteProject(project);
+        if (trashed == 0)
+            ShowNotice($"Lista «{name}» eliminada.", NoticeAction.None, ViewKind.Trash);
+        else
+            ShowNotice(
+                trashed == 1 ? $"Lista «{name}» eliminada. A tarefa dela foi para o Lixo." : $"Lista «{name}» eliminada. As {trashed} tarefas dela foram para o Lixo.",
+                NoticeAction.Show,
+                ViewKind.Trash);
+    }
+
+    /// <summary>Filters the list by a tag; picking the same one again shows everything.</summary>
+    public void SelectTag(TagChip chip)
+    {
+        _activeTag = _activeTag is { } active && SameTag(active, chip.Name) ? null : chip.Name;
+        Refresh(reset: false);
+    }
+
+    /// <summary>The tags of a task were edited: the bar and the filter follow.</summary>
+    public void TagsEdited() => QueueRefresh();
+
+    /// <summary>Searches straight away, without waiting for typing to stop (Enter in the box).</summary>
+    public void SearchNow()
+    {
+        _searchTimer.Stop();
+        RunSearch();
+    }
+
     public void OpenComposer()
     {
+        // The composer belongs to a list, so leave the search results first.
+        if (IsSearching)
+        {
+            ClearSearch();
+            Refresh(reset: true);
+        }
         // One thing at a time: in a narrow window the pane would hide the composer.
         Editor.Close();
-        // An untouched draft follows the list on screen; a started one keeps its choice.
+        // An untouched draft follows the list on screen; a started one keeps its choices.
         if (!Composer.Draft.IsDirty)
+        {
+            Composer.Draft.ProjectId = DefaultProjectId;
             Composer.Draft.When = TaskDraft.DefaultFor(View);
+        }
         Composer.Revalidate();
         Composer.IsOpen = true;
     }
@@ -205,13 +327,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void DiscardComposer()
     {
-        Composer.Draft.Clear(TaskDraft.DefaultFor(View));
+        Composer.Draft.Clear(TaskDraft.DefaultFor(View), DefaultProjectId);
         Composer.IsOpen = false;
     }
 
     /// <summary>
     /// Adds the task in the composer. With <paramref name="keepOpen"/> the composer stays,
-    /// empty but on the same "Quando", ready for the next task.
+    /// empty but on the same "Quando" and list, ready for the next task.
     /// </summary>
     public bool Create(bool keepOpen)
     {
@@ -227,31 +349,28 @@ public sealed partial class MainViewModel : ObservableObject
                 Composer.Error = TaskDraft.Describe(problem);
             return false;
         }
+        // The list picked may have been deleted since: then the task goes without one.
+        if (item.ProjectId is not null && Store.FindProject(item.ProjectId) is null)
+            TaskSchedule.AssignProject(item, null);
 
-        var (when, date) = (draft.When, draft.Date);
-        draft.Clear(keepOpen ? when : TaskDraft.DefaultFor(View));
+        var (when, date, project) = (draft.When, draft.Date, draft.ProjectId);
+        draft.Clear(keepOpen ? when : TaskDraft.DefaultFor(View), keepOpen ? project : DefaultProjectId);
         if (keepOpen)
             draft.Date = date;
         Composer.IsOpen = keepOpen;
 
+        // A new task never hides behind the tag filter.
+        if (_activeTag is { } tag && !TagText.Has(item.Tags, tag))
+            _activeTag = null;
         Store.Add(item);
 
-        var target = TaskViews.ViewOf(item, today);
-        if (target != View)
-            ShowNotice(item, target, today);
+        if (!TaskViews.Shows(View, item, today, CurrentProject?.Id))
+            ShowCreatedNotice(item, today);
         return true;
     }
 
-    public static string ViewTitle(ViewKind view) => view switch
-    {
-        ViewKind.Inbox => "Entrada",
-        ViewKind.Today => "Hoje",
-        ViewKind.Upcoming => "Próximos",
-        ViewKind.Anytime => "A qualquer altura",
-        ViewKind.Someday => "Algum dia",
-        ViewKind.Logbook => "Registo",
-        _ => "Lixo",
-    };
+    // A task made in one of the user's lists goes in that list.
+    private Guid? DefaultProjectId => View == ViewKind.Project ? CurrentProject?.Id : null;
 
     private async Task InitializeAsync()
     {
@@ -261,23 +380,98 @@ public sealed partial class MainViewModel : ObservableObject
         Refresh(reset: true);
     }
 
-    private void ShowNotice(TodoItem item, ViewKind target, DateOnly today) =>
-        ShowNotice(
-            item.ScheduledDate is { } day
-                ? $"Tarefa agendada para {(day == today.AddDays(1) ? "amanhã" : PtDates.Long(day, today))}."
-                : $"Tarefa guardada em «{ViewTitle(target)}».",
-            NoticeAction.Show,
-            target);
+    private void ShowCreatedNotice(TodoItem item, DateOnly today)
+    {
+        if (Store.FindProject(item.ProjectId) is { } project)
+            ShowNotice($"Tarefa guardada em «{project.Name}».", NoticeAction.Show, ViewKind.Project, project);
+        else if (item.ScheduledDate is { } day)
+            ShowNotice($"Tarefa agendada para {(day == today.AddDays(1) ? "amanhã" : PtDates.Long(day, today))}.", NoticeAction.Show, ViewKind.Upcoming);
+        else
+        {
+            var target = TaskViews.ViewOf(item, today);
+            ShowNotice($"Tarefa guardada em «{TaskViews.Title(target)}».", NoticeAction.Show, target);
+        }
+    }
 
-    private void ShowNotice(string text, NoticeAction action, ViewKind view)
+    private void ShowNotice(string text, NoticeAction action, ViewKind view, Project? project = null)
     {
         Notice = text;
         NoticeAction = action;
-        NoticeActionLabel = action == NoticeAction.Undo ? "Desfazer" : "Ver";
+        NoticeActionLabel = action switch { NoticeAction.Undo => "Desfazer", NoticeAction.Show => "Ver", _ => "" };
         NoticeView = view;
+        NoticeProject = project;
         // Reopening restarts the page's timer that hides it.
         IsNoticeOpen = false;
         IsNoticeOpen = true;
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchTimer.Stop();
+        // Clearing the box shows the list again at once; typing waits for a pause.
+        if (TaskSearch.IsEmpty(value))
+            RunSearch();
+        else
+            _searchTimer.Start();
+    }
+
+    private void RunSearch()
+    {
+        var searching = !TaskSearch.IsEmpty(SearchText);
+        if (!searching && !IsSearching)
+            return;
+        // The composer belongs to a list, not to search results.
+        if (searching)
+            Composer.IsOpen = false;
+        IsSearching = searching;
+        Refresh(reset: true);
+    }
+
+    // The caller refreshes the rows.
+    private void ClearSearch()
+    {
+        IsSearching = false;
+        SearchText = "";
+        _searchTimer.Stop();
+    }
+
+    private void OnProjectsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        SyncLists();
+        Composer.RefreshProject();
+    }
+
+    // The menu entries follow the store's lists, keeping the entries that are still there.
+    private void SyncLists()
+    {
+        for (var i = Lists.Count - 1; i >= 0; i--)
+        {
+            if (Store.Projects.Contains(Lists[i].Project))
+                continue;
+            Lists[i].Detach();
+            Lists.RemoveAt(i);
+        }
+        for (var i = 0; i < Store.Projects.Count; i++)
+        {
+            var project = Store.Projects[i];
+            if (i < Lists.Count && Lists[i].Project == project)
+                continue;
+            var existing = Lists.FirstOrDefault(l => l.Project == project);
+            if (existing is null)
+                Lists.Insert(i, new ListEntry(project));
+            else
+                Lists.Move(Lists.IndexOf(existing), i);
+        }
+        ShowProgress();
+    }
+
+    private void ShowProgress()
+    {
+        foreach (var entry in Lists)
+        {
+            var (done, total) = _progress.GetValueOrDefault(entry.Project.Id);
+            entry.SetProgress(done, total);
+        }
     }
 
     private void OnItemChanged(object? sender, ItemChangedEventArgs e)
@@ -298,9 +492,9 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Rebuilds the rows of the current list. <paramref name="reset"/> swaps them all at once
-    /// (changing lists); otherwise only the difference is applied, so untouched rows keep
-    /// their place, focus and scroll position.
+    /// Rebuilds the rows on screen. <paramref name="reset"/> swaps them all at once (changing
+    /// lists); otherwise only the difference is applied, so untouched rows keep their place,
+    /// focus and scroll position.
     /// </summary>
     private void Refresh(bool reset)
     {
@@ -319,12 +513,30 @@ public sealed partial class MainViewModel : ObservableObject
 
         (InboxCount, TodayCount) = TaskViews.Counts(Store.Items, today);
         TrashCount = Store.Items.Count(i => i.IsTrashed);
+        _progress = TaskViews.ListProgress(Store.Items);
+        ShowProgress();
         if (reset)
             _headers.Clear();
 
+        IReadOnlyList<TaskSection> sections;
+        if (IsSearching)
+        {
+            ShowTags([]);
+            sections = TaskSearch.Find(Store.Items, SearchText, today);
+        }
+        else
+        {
+            var shown = TaskViews.InView(Store.Items, View, today, CurrentProject?.Id);
+            // The bar offers every tag in the list, also while one of them filters it.
+            ShowTags(View == ViewKind.Trash ? [] : TaskViews.TagsIn(shown));
+            if (_activeTag is { } tag)
+                shown = shown.Where(i => TagText.Has(i.Tags, tag)).ToList();
+            sections = TaskViews.Group(shown, View, today);
+        }
+
         var rows = new List<object>();
         var count = 0;
-        foreach (var section in TaskViews.Sections(Store.Items, View, today))
+        foreach (var section in sections)
         {
             if (section.Title is { } title)
             {
@@ -357,6 +569,24 @@ public sealed partial class MainViewModel : ObservableObject
         });
     }
 
+    private void ShowTags(IReadOnlyList<string> names)
+    {
+        // The filter goes once no task in the list has its tag.
+        if (_activeTag is { } active && !names.Any(n => SameTag(n, active)))
+            _activeTag = null;
+        if (!Tags.Select(t => t.Name).SequenceEqual(names))
+        {
+            Tags.Clear();
+            foreach (var name in names)
+                Tags.Add(new TagChip(name));
+        }
+        foreach (var chip in Tags)
+            chip.IsActive = _activeTag is { } tag && SameTag(chip.Name, tag);
+        HasTags = Tags.Count > 0;
+    }
+
+    private static bool SameTag(string a, string b) => TextFold.Fold(a) == TextFold.Fold(b);
+
     private GroupHeader Header(string key, string title, bool isEvening)
     {
         if (!_headers.TryGetValue(key, out var header) || header.Title != title)
@@ -366,23 +596,42 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Describe(DateOnly today, int count)
     {
-        Title = ViewTitle(View);
+        if (IsSearching)
+        {
+            var query = SearchText.Trim();
+            Title = "Pesquisa";
+            Glyph = "";
+            Subtitle = count switch
+            {
+                0 => $"Nada encontrado para «{query}»",
+                1 => $"1 resultado para «{query}»",
+                _ => $"{count} resultados para «{query}»",
+            };
+            (EmptyTitle, EmptyHint) = ("Nada encontrado", "A pesquisa olha para o título, as notas, a checklist, as etiquetas e o nome da lista. Para uma etiqueta exata, escreve # e o nome, como #casa.");
+            return;
+        }
+
+        Title = View == ViewKind.Project ? CurrentProject?.Name ?? "" : TaskViews.Title(View);
         // The colour comes from the page's visual state for the list (theme-aware).
         Glyph = View switch
         {
-            ViewKind.Inbox => "\uE715",
-            ViewKind.Today => "\uE735",
-            ViewKind.Upcoming => "\uE787",
-            ViewKind.Anytime => "\uE81E",
-            ViewKind.Someday => "\uE7B8",
-            ViewKind.Logbook => "\uE82D",
-            _ => "\uE74D",
+            ViewKind.Inbox => "",
+            ViewKind.Today => "",
+            ViewKind.Upcoming => "",
+            ViewKind.Anytime => "",
+            ViewKind.Someday => "",
+            ViewKind.Logbook => "",
+            ViewKind.Project => "",
+            _ => "",
         };
 
         var tally = count switch { 0 => "", 1 => "1 tarefa", _ => $"{count} tarefas" };
-        Subtitle = View == ViewKind.Today
-            ? PtDates.Capitalize(PtDates.Long(today, today)) + (tally.Length > 0 ? " · " + tally : "")
-            : tally;
+        Subtitle = View switch
+        {
+            ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (tally.Length > 0 ? " · " + tally : ""),
+            ViewKind.Project when CurrentProject is { } project && _progress.TryGetValue(project.Id, out var p) => ListEntry.Describe(p.Done, p.Total),
+            _ => tally,
+        };
 
         (EmptyTitle, EmptyHint) = View switch
         {
@@ -392,6 +641,7 @@ public sealed partial class MainViewModel : ObservableObject
             ViewKind.Anytime => ("Nada a qualquer altura", "Tarefas sem data, para fazer quando der jeito."),
             ViewKind.Someday => ("Nada para algum dia", "Ideias e planos para mais tarde ficam aqui."),
             ViewKind.Logbook => ("O registo está vazio", "As tarefas concluídas passam para aqui no dia seguinte, agrupadas pelo dia em que as acabaste."),
+            ViewKind.Project => ("A lista está vazia", "Carrega em Ctrl+N para juntar uma tarefa a esta lista."),
             _ => ("O lixo está vazio", "As tarefas apagadas ficam aqui até as restaurares ou esvaziares o lixo."),
         };
     }
