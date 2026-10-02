@@ -114,29 +114,35 @@ public static class Subtasks
     }
 
     /// <summary>
-    /// Arranges the tasks a view shows so each subtask sits right under its parent: open subtasks
-    /// of a parent on screen come along even when their own "Quando" puts them elsewhere (except in
-    /// the Logbook and the Trash, which only show what's there). <paramref name="keep"/> filters the
-    /// result (the tag filter). Returns the sections and which tasks sit under their parent.
+    /// The tasks a view shows plus the open subtasks of the parents among them, even when their own
+    /// "Quando" puts them elsewhere (except in the Logbook and the Trash, which only show what's there).
+    /// These are the rows <see cref="Arrange"/> lays out, and what the tag bar counts.
     /// </summary>
-    public static (IReadOnlyList<TaskSection> Sections, HashSet<TodoItem> Nested) Arrange(
-        IReadOnlyList<TodoItem> shown, IEnumerable<TodoItem> all, ViewKind view, DateOnly today, Func<TodoItem, bool>? keep = null)
+    public static IReadOnlyList<TodoItem> Gather(IReadOnlyList<TodoItem> shown, IEnumerable<TodoItem> all, ViewKind view, DateOnly today)
     {
         var list = shown.ToList();
+        if (view is ViewKind.Logbook or ViewKind.Trash)
+            return list;
         var listed = list.ToHashSet();
-        if (view is not (ViewKind.Logbook or ViewKind.Trash))
-        {
-            var parents = list.Where(i => i.ParentId is null).Select(i => i.Id).ToHashSet();
-            foreach (var child in all)
-                if (child.ParentId is { } p && parents.Contains(p) && !listed.Contains(child) && TaskViews.IsInLists(child, today))
-                {
-                    list.Add(child);
-                    listed.Add(child);
-                }
-        }
-        if (keep is not null)
-            list = list.Where(keep).ToList();
+        var parents = list.Where(i => i.ParentId is null).Select(i => i.Id).ToHashSet();
+        foreach (var child in all)
+            if (child.ParentId is { } p && parents.Contains(p) && !listed.Contains(child) && TaskViews.IsInLists(child, today))
+            {
+                list.Add(child);
+                listed.Add(child);
+            }
+        return list;
+    }
 
+    /// <summary>
+    /// Arranges what <see cref="Gather"/> found so each subtask sits right under its parent.
+    /// <paramref name="keep"/> filters the result (the tag filter). Returns the sections and which
+    /// tasks sit under their parent.
+    /// </summary>
+    public static (IReadOnlyList<TaskSection> Sections, HashSet<TodoItem> Nested) Arrange(
+        IReadOnlyList<TodoItem> gathered, ViewKind view, DateOnly today, Func<TodoItem, bool>? keep = null)
+    {
+        var list = keep is null ? gathered.ToList() : gathered.Where(keep).ToList();
         var ids = list.Select(i => i.Id).ToHashSet();
         var nested = list.Where(i => i.ParentId is { } p && ids.Contains(p)).ToHashSet();
         var roots = list.Where(i => !nested.Contains(i)).ToList();

@@ -76,6 +76,83 @@ public class TagColorTests
     }
 }
 
+public class TagShadeTests
+{
+    public static TheoryData<int, bool> Colours()
+    {
+        var data = new TheoryData<int, bool>();
+        for (var color = 0; color < TagColors.Count; color++)
+        {
+            data.Add(color, false);
+            data.Add(color, true);
+        }
+        return data;
+    }
+
+    [Fact]
+    public void There_is_a_colour_for_each_number()
+    {
+        Assert.Equal(TagColors.Count, TagColors.Palette.Count);
+        Assert.Equal(TagColors.Count, TagColors.Palette.Distinct().Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(Colours))]
+    public void A_tag_name_reads_in_every_look_on_every_background(int color, bool dark)
+    {
+        foreach (var look in Enum.GetValues<TagLook>())
+        {
+            var paint = TagShades.For(color, look, dark);
+            foreach (var background in TagShades.Backgrounds(dark))
+            {
+                var behind = paint.Fill.Over(background, paint.FillAlpha);
+                Assert.True(
+                    Rgb.Contrast(paint.Text, behind) >= TagShades.MinContrast,
+                    $"{paint.Text} on {behind} ({look}, {(dark ? "escuro" : "claro")}): {Rgb.Contrast(paint.Text, behind):0.00}");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Colours))]
+    public void The_name_is_a_shade_of_the_colour_darker_on_light_and_lighter_on_dark(int color, bool dark)
+    {
+        var tone = TagColors.Palette[color];
+        var text = TagShades.Text(color, dark);
+
+        Assert.NotEqual(Rgb.Black, text);
+        Assert.NotEqual(Rgb.White, text);
+        if (dark)
+            Assert.True(text.Luminance > tone.Luminance);
+        else
+            Assert.True(text.Luminance < tone.Luminance);
+    }
+
+    [Fact]
+    public void Each_look_is_drawn_differently()
+    {
+        var tinted = TagShades.For(1, TagLook.Tinted, dark: true);
+        var outline = TagShades.For(1, TagLook.Outline, dark: true);
+        var active = TagShades.For(1, TagLook.Active, dark: true);
+
+        Assert.Equal(0, outline.FillAlpha);
+        Assert.Equal(Rgb.White, outline.Stroke);
+        Assert.InRange(tinted.FillAlpha, 0.1, 0.25);
+        Assert.True(active.FillAlpha > tinted.FillAlpha);
+        Assert.Equal(1, active.StrokeAlpha);
+        Assert.Equal(TagShades.For(99, TagLook.Tinted, dark: false), TagShades.For(0, TagLook.Tinted, dark: false));
+    }
+
+    [Fact]
+    public void Contrast_follows_wcag()
+    {
+        Assert.Equal(21, Rgb.Contrast(Rgb.Black, Rgb.White), precision: 6);
+        Assert.Equal(1, Rgb.Contrast(Rgb.White, Rgb.White));
+        Assert.Equal(new Rgb(0x80, 0x80, 0x80), Rgb.White.Over(Rgb.Black, 0.5));
+        Assert.Equal("#F76B15", TagColors.Palette[1].ToString());
+    }
+}
+
 public class TagOpsTests
 {
     private static TodoItem Task(string tags) => new() { Title = tags, Tags = tags };

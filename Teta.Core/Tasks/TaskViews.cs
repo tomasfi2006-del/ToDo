@@ -145,7 +145,10 @@ public static class TaskViews
     /// The tags used by <paramref name="items"/>, without the '#': the most used first, ties in
     /// alphabetical order. Spellings that differ only in case or accents count as one tag.
     /// </summary>
-    public static IReadOnlyList<string> TagsIn(IEnumerable<TodoItem> items)
+    public static IReadOnlyList<string> TagsIn(IEnumerable<TodoItem> items) => TagCounts(items).Select(t => t.Name).ToList();
+
+    /// <summary>The tags of <see cref="TagsIn"/>, each with how many of <paramref name="items"/> have it.</summary>
+    public static IReadOnlyList<(string Name, int Count)> TagCounts(IEnumerable<TodoItem> items)
     {
         var tags = new Dictionary<string, (string Name, int Count)>();
         foreach (var item in items)
@@ -157,7 +160,7 @@ public static class TaskViews
         return tags
             .OrderByDescending(t => t.Value.Count)
             .ThenBy(t => t.Key, StringComparer.Ordinal)
-            .Select(t => t.Value.Name)
+            .Select(t => t.Value)
             .ToList();
     }
 

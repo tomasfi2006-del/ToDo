@@ -435,17 +435,24 @@ Save-Screenshot '10-list-tasks'
 Show-State $app 'two tasks in Casa'
 Test-Overlaps $app 'List with tasks and tags'
 
-# 6. The tag bar: #casa leaves only the task with it; picking it again shows both.
-$chip = Find-Named $app $Types::Button '#casa'
-if (-not $chip) { Fail $app 'No #casa in the tag bar.' }
+# 6. The tag bar: "casa · 1" leaves only the task with it; picking it again shows both. Tags show
+# as pills without the '#'.
+$chip = Find-Named $app $Types::Button 'casa, 1 tarefa'
+if (-not $chip) {
+    $names = (Find-All $app $Types::Button | Where-Object { $_.Current.Name -like 'casa*' } | ForEach-Object { $_.Current.Name }) -join "', '"
+    Fail $app "No 'casa, 1 tarefa' in the tag bar (found '$names')."
+}
+if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq 'casa' })) { Fail $app 'The row does not show the tag casa.' }
+if (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq '#casa' }) { Fail $app 'A tag still shows its #.' }
 $chip.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
 Start-Sleep -Milliseconds 800
 Save-Screenshot '11-tag-filter'
-Show-State $app 'filtered by #casa'
-if (-not (Find-Row $app 'Lavar loica') -or (Find-Row $app 'Regar')) { Fail $app 'The #casa filter did not leave only "Lavar loica".' }
-(Find-Named $app $Types::Button '#casa').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+Show-State $app 'filtered by casa'
+Test-Overlaps $app 'Tag bar with a filter on'
+if (-not (Find-Row $app 'Lavar loica') -or (Find-Row $app 'Regar')) { Fail $app 'The casa filter did not leave only "Lavar loica".' }
+(Find-Named $app $Types::Button 'casa, 1 tarefa').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
 Start-Sleep -Milliseconds 800
-if (-not (Find-Row $app 'Regar')) { Fail $app 'Picking #casa again did not show every task.' }
+if (-not (Find-Row $app 'Regar')) { Fail $app 'Picking casa again did not show every task.' }
 
 # 7. A task in a list also shows in its "Quando" list, naming the list.
 Select-Item (Find-Nav $app 'A qualquer altura')
@@ -526,11 +533,12 @@ if (Find-All $app $Types::ListItem -Offscreen | Where-Object { $_.Current.Name -
 else { Write-Host '::warning::No suggestion for "ca" showed (the text may not count as typing here).' }
 Set-Value $tagBox 'ferias'
 Invoke-Button $app 'Criar tarefa'
-if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq '#ferias' })) { Fail $app 'The new tag does not show on the row.' }
+if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq 'ferias' })) { Fail $app 'The new tag does not show on the row.' }
 Select-Item (Find-Row $app 'Praia')
 Save-Screenshot '15e-tag-chips'
-Invoke-Button $app 'Tirar #ferias'
-if (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq '#ferias' }) { Fail $app 'The × did not take the tag off.' }
+Test-Overlaps $app 'Tag pills in the details pane'
+Invoke-Button $app 'Tirar a etiqueta ferias'
+if (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq 'ferias' }) { Fail $app 'The × did not take the tag off.' }
 Invoke-Button $app 'Fechar'
 
 Invoke-Element $app (Find-Nav $app 'Etiquetas')

@@ -27,7 +27,8 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 **Ronda 4, checklists, etiquetas, subtarefas, seleção múltipla e arrastar:**
 - **Várias checklists** por tarefa, cada uma com título ("Mala", "Documentos"). Ficam **abertas na linha** da tarefa, e os itens marcam-se ali mesmo, sem abrir a tarefa. No criador e no painel, "Adicionar checklist" junta outra. As tarefas antigas ficam com a sua checklist, sem título.
 - O cabeçalho fica na mesma posição em todas as listas.
-- **Etiquetas com cor**: aparecem como chips com um ponto colorido, nas linhas, no criador, no painel e na barra de filtro. No criador e no painel, a caixa "Adicionar etiqueta" sugere as que já usas, e o × de cada chip tira-a da tarefa.
+- **Etiquetas com cor**: aparecem como cápsulas tingidas na cor da etiqueta (fundo suave, contorno subtil e o nome num tom da cor, sem o `#`), nas linhas, no criador e no painel. O tom do nome muda com o tema claro ou escuro para se ler sempre bem, e em alto contraste usam-se as cores do sistema. No criador e no painel, a caixa "Adicionar etiqueta" sugere as que já usas, e o × de cada cápsula tira-a da tarefa.
+- **Barra de filtro**: cada etiqueta mostra quantas tarefas da lista a têm (`casa · 2`). Inativa é só um contorno; enquanto filtra, enche-se com a cor da etiqueta.
 - **Subtarefas**: no painel de uma tarefa, "Adicionar subtarefa" cria tarefas dentro dela. Cada subtarefa tem o seu "Quando", prazo, etiquetas e checklists, e fica na lista da principal. Aparece indentada por baixo da principal em qualquer lista onde esta esteja; noutras listas aparece sozinha com "↳ principal". A principal mostra o progresso ("1/3"). Concluir a principal conclui as subtarefas; apagá-la manda-as também para o Lixo, e restaurar trá-las de volta.
 - **Seleção múltipla**: `Ctrl+clique` junta ou tira tarefas da seleção e `Shift+clique` escolhe um intervalo. Com duas ou mais, o painel passa a agir sobre todas: concluir ou reabrir, "Quando", lista, juntar ou tirar etiquetas, e apagar (com um só "Desfazer").
 - **Arrastar**: arrasta uma tarefa (ou várias escolhidas) para mudar a ordem dentro da secção. Largada no meio de outra tarefa, passa a ser subtarefa dela. Largada num item do menu, vai para lá: Entrada, Hoje, A qualquer altura, Algum dia, uma das tuas listas, ou o Lixo (com "Desfazer"). A ordem fica guardada.
@@ -83,7 +84,7 @@ Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais len
 
 | Pasta | O quê |
 |---|---|
-| `Teta.Core/` | Tudo o que não depende do WinUI: modelos (`TodoItem`, `Project`, `PtDates`, `TagText`, `TextFold`), o rascunho do criador (`TaskDraft`), que tarefas cada lista mostra (`TaskViews`), a pesquisa (`TaskSearch`), as regras das listas (`ListNames`, `ProjectOps`), as linhas da lista (`RowCollection`) e o ficheiro de dados (`TodoRepository`). Compila e é testado em qualquer sistema. |
+| `Teta.Core/` | Tudo o que não depende do WinUI: modelos (`TodoItem`, `Project`, `PtDates`, `TagText`, `TextFold`, as cores das etiquetas em `TagShades`), o rascunho do criador (`TaskDraft`), que tarefas cada lista mostra (`TaskViews`), a pesquisa (`TaskSearch`), as regras das listas (`ListNames`, `ProjectOps`), as linhas da lista (`RowCollection`) e o ficheiro de dados (`TodoRepository`). Compila e é testado em qualquer sistema. |
 | `Teta.Tests/` | Testes xUnit do núcleo. |
 | `Services/TodoStore.cs` | Tem as tarefas e as listas em memória: lê o ficheiro em background no arranque e grava com debounce, fora da thread de UI. |
 | `ViewModels/` | Estado da página (`MainViewModel`: lista no ecrã, pesquisa, etiquetas), das listas no menu (`ListEntry`), do criador (`ComposerViewModel`) e do painel de detalhes (`EditorViewModel`). |
@@ -112,7 +113,7 @@ A cada push, `.github/workflows/ci.yml`:
    - abre-a no painel, muda-lhe o nome e conclui-a;
    - apaga outra e confirma que está no Lixo;
    - confirma que o cabeçalho fica no mesmo sítio em Hoje, Entrada e Lixo;
-   - cria a lista "Casa" com duas tarefas, filtra pela etiqueta `#casa` e procura "loiça";
+   - cria a lista "Casa" com duas tarefas, filtra pela etiqueta `casa` (e confirma o contador e que as cápsulas não mostram o `#`) e procura "loiça";
    - elimina a lista e confirma que as tarefas foram para o Lixo;
    - cria uma tarefa com duas checklists e marca um item na própria linha;
    - junta e tira uma etiqueta, e muda o nome e a cor de outra em "Etiquetas";

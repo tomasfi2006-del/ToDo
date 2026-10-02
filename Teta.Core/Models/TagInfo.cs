@@ -34,6 +34,22 @@ public static class TagColors
     public const int Count = 8;
 
     /// <summary>
+    /// The colours, in order: vermelho, laranja, amarelo, verde, turquesa, azul, roxo, rosa. Mid tones,
+    /// so a faint wash of them reads on light and dark alike; <see cref="TagShades"/> derives the rest.
+    /// </summary>
+    public static readonly IReadOnlyList<Rgb> Palette =
+    [
+        new(0xE5, 0x48, 0x4D),
+        new(0xF7, 0x6B, 0x15),
+        new(0xE2, 0xA3, 0x1B),
+        new(0x30, 0xA4, 0x6C),
+        new(0x12, 0xA5, 0x94),
+        new(0x00, 0x90, 0xFF),
+        new(0x8E, 0x4E, 0xC6),
+        new(0xD6, 0x40, 0x9F),
+    ];
+
+    /// <summary>
     /// The colour a tag has until one is picked: always the same for the same name (ignoring
     /// case and accents), so "#casa" looks the same everywhere and after a restart.
     /// </summary>

@@ -132,24 +132,14 @@
                         <ItemsControl.ItemTemplate>
                             <!-- A tag some selected task has; × takes it off all of them. -->
                             <DataTemplate x:DataType="m:TagLabel">
-                                <Border Padding="8,2,2,2" Style="{StaticResource Pill}">
-                                    <StackPanel Orientation="Horizontal" Spacing="5">
-                                        <Ellipse
-                                            Width="8"
-                                            Height="8"
-                                            VerticalAlignment="Center"
-                                            Fill="{x:Bind local:Ui.TagBrush(Name)}" />
-                                        <TextBlock VerticalAlignment="Center" FontSize="12" Text="{x:Bind Text}" />
-                                        <Button
-                                            Padding="4"
-                                            AutomationProperties.Name="{x:Bind local:Ui.RemoveTagName(Text)}"
-                                            Click="RemoveTag_Click"
-                                            Style="{StaticResource GhostButton}"
-                                            ToolTipService.ToolTip="Tirar a etiqueta de todas">
-                                            <FontIcon FontSize="9" Glyph="&#xE711;" />
-                                        </Button>
-                                    </StackPanel>
-                                </Border>
+                                <local:TagBadge
+                                    Padding="9,2,3,2"
+                                    CanRemove="True"
+                                    CornerRadius="12"
+                                    FontSize="12"
+                                    RemoveClick="RemoveTag_Click"
+                                    RemoveTip="Tirar a etiqueta de todas"
+                                    TagName="{x:Bind Name}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
