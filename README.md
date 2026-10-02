@@ -32,6 +32,17 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 
 ## Correr
 
+A forma mais simples, com duplo clique na pasta do repositório:
+
+| Ficheiro | O que faz |
+|---|---|
+| `update.bat` | Vai buscar a versão mais recente ao GitHub (`git pull`) e compila a app. Se houver ficheiros alterados na pasta, não atualiza, para não os perder, e só compila. |
+| `run.bat` | Abre a app. Se ainda não estiver compilada, compila-a primeiro; `run.bat --rebuild` compila de novo antes de abrir. |
+
+A primeira compilação demora alguns minutos. Precisa do SDK do .NET 10 e, para atualizar, do Git. A app compilada assim não precisa de instalar nada: corre sem pacote MSIX e guarda os dados em `%LOCALAPPDATA%\Teta`.
+
+Para quem desenvolve:
+
 ```powershell
 dotnet run --project Teta.csproj
 ```

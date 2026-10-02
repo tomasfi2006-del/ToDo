@@ -47,12 +47,13 @@ jobs:
       - name: Build (packaged, as Visual Studio does)
         run: dotnet build Teta.csproj -c Release -p:Platform=x64 -p:SelfContained=true
 
-      # An unpackaged copy that runs on the runner without installing anything.
-      # Clean first: the generated files from the packaged build must not leak into this one.
-      - name: Build (unpackaged, for the smoke run)
+      # An unpackaged copy that runs on the runner without installing anything, built by
+      # update.bat as people build it at home. Clean first: the generated files from the
+      # packaged build must not leak into this one.
+      - name: Build (unpackaged with update.bat, for the smoke run)
         run: |
           git clean -xdfq
-          dotnet build Teta.csproj -c Release -p:Platform=x64 -p:SelfContained=true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
+          cmd /c update.bat --no-pull
 
       # Run it where the build put it: the compiled XAML and its resource index must stay together.
       - name: Smoke run (start, create a task, restart)
