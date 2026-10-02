@@ -186,18 +186,31 @@ function Move-Mouse([System.Diagnostics.Process] $p, $from, $to, [double] $atHei
     $b = $to.Current.BoundingRectangle
     $x1 = [int]($a.X + $a.Width / 2); $y1 = [int]($a.Y + $a.Height / 2)
     $x2 = [int]($b.X + $b.Width / 2); $y2 = [int]($b.Y + $b.Height * $atHeight)
-    [void] [Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
-    [void] [Smoke.Win32]::SetCursorPos($x1, $y1)
-    Start-Sleep -Milliseconds 200
-    [Smoke.Win32]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 200
-    for ($i = 1; $i -le 20; $i++) {
-        [void] [Smoke.Win32]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 20), [int]($y1 + ($y2 - $y1) * $i / 20))
-        Start-Sleep -Milliseconds 40
+    # Moves go through mouse_event (absolute, 0..65535 across the screen) so the app sees real
+    # pointer moves with the button down, as a drag needs; SetCursorPos alone isn't enough.
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    function Move-To([int] $x, [int] $y) {
+        [Smoke.Win32]::mouse_event(0x8001, [uint32]($x * 65535 / $screen.Width), [uint32]($y * 65535 / $screen.Height), 0, [UIntPtr]::Zero)
     }
+    [void] [Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
+    Move-To $x1 $y1
+    Start-Sleep -Milliseconds 300
+    [Smoke.Win32]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
+    # A few small moves first, past the drag threshold.
+    for ($i = 1; $i -le 5; $i++) {
+        Move-To $x1 ($y1 + $i * 2)
+        Start-Sleep -Milliseconds 60
+    }
+    for ($i = 1; $i -le 25; $i++) {
+        Move-To ([int]($x1 + ($x2 - $x1) * $i / 25)) ([int]($y1 + ($y2 - $y1) * $i / 25))
+        Start-Sleep -Milliseconds 50
+    }
+    Start-Sleep -Milliseconds 500
+    Move-To $x2 ($y2 + 1)
     Start-Sleep -Milliseconds 300
     [Smoke.Win32]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 1000
+    Start-Sleep -Milliseconds 1200
 }
 
 # A drop-down button opens its menu by expanding rather than by being invoked.
