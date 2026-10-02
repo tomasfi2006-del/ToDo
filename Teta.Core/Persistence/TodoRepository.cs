@@ -104,7 +104,14 @@ public sealed class TodoRepository
     {
         Tags = tags?.Select(t => new TagData { Name = t.Name, Color = t.Color }).ToList() is { Count: > 0 } list ? list : null,
         SchemaVersion = SchemaVersion,
-        Projects = projects.Select(p => new ProjectData { Id = p.Id, Name = p.Name, CreatedAt = p.CreatedAt }).ToList(),
+        Projects = projects.Select(p => new ProjectData
+        {
+            Id = p.Id,
+            Name = p.Name,
+            CreatedAt = p.CreatedAt,
+            Color = p.Color == Project.NoColor ? null : p.Color,
+            Icon = p.Icon == ProjectIcons.Default ? null : p.Icon,
+        }).ToList(),
         Items = items.Select(ToData).ToList(),
     };
 
@@ -199,6 +206,8 @@ public sealed class TodoRepository
                 Id = UniqueId(d.Id, ids),
                 CreatedAt = d.CreatedAt,
                 Name = name.Length > 0 ? name : "Sem nome",
+                Color = ProjectIcons.ClampColor(d.Color),
+                Icon = ProjectIcons.Clamp(d.Icon),
             });
         }
         return projects;

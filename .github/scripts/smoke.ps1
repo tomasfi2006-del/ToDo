@@ -780,7 +780,10 @@ if ($withReminder -eq $json) { Write-Host '::error::Could not add a reminder to 
 $yesterday = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
 $withDeadline = $withReminder -replace '("Title":\s*"Regar plantas")', ('$1,"Deadline":"' + $yesterday + '"')
 if ($withDeadline -eq $withReminder) { Write-Host '::error::Could not add a deadline to "Regar plantas" in the data file.'; exit 1 }
-Set-Content -Path $dataFile -Value $withDeadline -Encoding utf8NoBOM -NoNewline
+# ...and a colour and an icon picked for the list "Trabalho".
+$withStyle = $withDeadline -replace '("Name":\s*"Trabalho")', '$1,"Color":3,"Icon":"\uE80F"'
+if ($withStyle -eq $withDeadline) { Write-Host '::error::Could not add a colour to the list "Trabalho" in the data file.'; exit 1 }
+Set-Content -Path $dataFile -Value $withStyle -Encoding utf8NoBOM -NoNewline
 
 # 12. Start again: the completed task loads back, still in Today until the day ends, and so does the list.
 $app = Start-App
@@ -820,6 +823,11 @@ $run = ((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object Ti
 $water = ((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object Title -eq 'Regar plantas'
 if ($water.Deadline -ne (Get-Date -Format 'yyyy-MM-dd')) {
     Write-Host "::error::Rescheduling should have moved the deadline of 'Regar plantas' to today, found '$($water.Deadline)'."
+    exit 1
+}
+$work = ((Get-Content $dataFile -Raw) | ConvertFrom-Json).Projects | Where-Object Name -eq 'Trabalho'
+if ($work.Color -ne 3 -or $work.Icon -ne [string][char]0xE80F) {
+    Write-Host "::error::The colour and icon of the list were not kept (Color=$($work.Color), Icon=$($work.Icon))."
     exit 1
 }
 if (-not $run.RemindedAt) {

@@ -29,6 +29,12 @@ public sealed class ProjectData
 
     /// <summary>Missing in files from version 0.</summary>
     public DateTimeOffset? CreatedAt { get; set; }
+
+    /// <summary>The colour picked for the list (an index); missing when it has none.</summary>
+    public int? Color { get; set; }
+
+    /// <summary>The icon picked for the list; missing for the default.</summary>
+    public string? Icon { get; set; }
 }
 
 public sealed class TodoData

@@ -1027,7 +1027,7 @@ public sealed partial class MainViewModel : ObservableObject
             ViewKind.Anytime => "\uE81E",
             ViewKind.Someday => "\uE7B8",
             ViewKind.Logbook => "\uE82D",
-            ViewKind.Project => "\uE8FD",
+            ViewKind.Project => CurrentProject?.Icon ?? ProjectIcons.Default,
             _ => "\uE74D",
         };
 

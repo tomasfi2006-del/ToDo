@@ -18,6 +18,9 @@ public sealed partial class MainPage
     {
         foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
             AllowDrops(item);
+        // The "⋯" menu in the header serves the list on screen: its colour and icon.
+        foreach (var style in ListStyleMenu.Items(() => ViewModel.CurrentProject))
+            HeaderListActions.Items.Insert(HeaderListActions.Items.Count - 1, style);
         ViewModel.Lists.CollectionChanged += (_, _) => SyncListItems();
         SyncListItems();
     }
@@ -59,7 +62,6 @@ public sealed partial class MainPage
             ContentTemplate = (DataTemplate)Resources["ListNavTemplate"],
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Tag = entry,
-            Icon = new FontIcon { Glyph = "\uE8FD" },
             ContextFlyout = ListActions(entry.Project),
         };
         Describe(item, entry);
@@ -70,13 +72,22 @@ public sealed partial class MainPage
 
     private void OnListEntryChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is ListEntry entry && _listItems.TryGetValue(entry, out var item))
-            Describe(item, entry);
+        if (sender is not ListEntry entry || !_listItems.TryGetValue(entry, out var item))
+            return;
+        Describe(item, entry);
+        // The header of that list on screen follows too.
+        if (e.PropertyName is nameof(ListEntry.Icon) or nameof(ListEntry.Color) && ViewModel.IsProjectView && ViewModel.CurrentProject == entry.Project)
+        {
+            ViewModel.Glyph = entry.Icon;
+            UpdateHeaderIcon();
+        }
     }
 
     // Screen readers, and the tooltip when the pane is narrow, get the name and the progress.
     private static void Describe(NavigationViewItem item, ListEntry entry)
     {
+        // Its icon, in the list's colour if it has one.
+        item.Icon = new FontIcon { Glyph = entry.Icon, Foreground = ListStyleMenu.BrushOf(entry.Project) };
         AutomationProperties.SetName(item, entry.Name);
         AutomationProperties.SetHelpText(item, entry.ProgressText);
         ToolTipService.SetToolTip(item, $"{entry.Name} · {entry.ProgressText}");
@@ -89,7 +100,11 @@ public sealed partial class MainPage
         rename.Click += (_, _) => _ = RenameListAsync(project);
         var delete = new MenuFlyoutItem { Text = "Eliminar lista", Icon = new FontIcon { Glyph = "\uE74D" } };
         delete.Click += (_, _) => _ = DeleteListAsync(project);
-        return new MenuFlyout { Items = { rename, delete } };
+        var menu = new MenuFlyout { Items = { rename } };
+        foreach (var style in ListStyleMenu.Items(() => project))
+            menu.Items.Add(style);
+        menu.Items.Add(delete);
+        return menu;
     }
 
     // The "⋯" button in the header of a list.

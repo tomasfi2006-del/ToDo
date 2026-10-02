@@ -19,6 +19,11 @@ public sealed partial class ListEntry : ObservableObject
 
     public string Name => Project.Name;
 
+    /// <summary>The list's icon glyph, and its colour (an index, or -1 for none).</summary>
+    public string Icon => Project.Icon;
+
+    public int Color => Project.Color;
+
     /// <summary>"2/5", or nothing for an empty list.</summary>
     [ObservableProperty]
     public partial string Progress { get; set; }
@@ -50,6 +55,10 @@ public sealed partial class ListEntry : ObservableObject
     {
         if (e.PropertyName == nameof(Project.Name))
             OnPropertyChanged(nameof(Name));
+        else if (e.PropertyName == nameof(Project.Icon))
+            OnPropertyChanged(nameof(Icon));
+        else if (e.PropertyName == nameof(Project.Color))
+            OnPropertyChanged(nameof(Color));
     }
 }
 

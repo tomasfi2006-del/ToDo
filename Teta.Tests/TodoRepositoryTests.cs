@@ -361,4 +361,32 @@ public sealed class TodoRepositoryTests : IDisposable
 
         Assert.Equal(RepeatKind.None, Assert.Single(Repository().Load().Items).Repeat);
     }
+
+    [Fact]
+    public void A_lists_colour_and_icon_survive_and_the_defaults_are_left_out()
+    {
+        var repo = Repository();
+        var casa = new Project { Name = "Casa", Color = 3, Icon = "\uE80F" };
+        var plain = new Project { Name = "Simples" };
+
+        repo.Save(repo.Snapshot([], [casa, plain]));
+        var text = File.ReadAllText(DataFile);
+        var loaded = Repository().Load().Projects;
+
+        Assert.Equal((3, "\uE80F"), (loaded.First(p => p.Name == "Casa").Color, loaded.First(p => p.Name == "Casa").Icon));
+        var simple = loaded.First(p => p.Name == "Simples");
+        Assert.Equal((Project.NoColor, ProjectIcons.Default), (simple.Color, simple.Icon));
+        Assert.Single(text.Split("\"Color\"").Skip(1));
+        Assert.Single(text.Split("\"Icon\"").Skip(1));
+    }
+
+    [Fact]
+    public void A_colour_or_icon_out_of_range_reads_as_the_default()
+    {
+        File.WriteAllText(DataFile, """{"SchemaVersion":1,"Projects":[{"Id":"6f1c2f43-8a8e-4d1e-9a52-0b1f0e1d2c3b","Name":"X","Color":99,"Icon":"zzz"}]}""");
+
+        var project = Assert.Single(Repository().Load().Projects);
+
+        Assert.Equal((Project.NoColor, ProjectIcons.Default), (project.Color, project.Icon));
+    }
 }

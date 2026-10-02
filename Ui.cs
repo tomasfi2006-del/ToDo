@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Teta.Models;
@@ -200,6 +201,47 @@ public static class RepeatMenu
             menu.Items.Add(item);
         }
     }
+}
+
+/// <summary>The "Cor" and "Ícone" submenus of a list's actions: pick a colour and an icon for it.</summary>
+public static class ListStyleMenu
+{
+    /// <param name="target">The list the menu is for, asked when an item is picked (the header's menu serves whichever list is on screen).</param>
+    public static IEnumerable<MenuFlyoutItemBase> Items(Func<Project?> target)
+    {
+        var colour = new MenuFlyoutSubItem { Text = "Cor", Icon = new FontIcon { Glyph = "\uE790" } };
+        colour.Items.Add(Pick("Sem cor", new FontIcon { Glyph = "\u25CB" }, () => Set(target(), p => p.Color = Project.NoColor)));
+        for (var i = 0; i < TagColors.Count; i++)
+        {
+            var index = i;
+            colour.Items.Add(Pick(Ui.TagColorNames[i], new FontIcon { Glyph = "\u25CF", Foreground = Ui.ColorBrush(i) }, () => Set(target(), p => p.Color = index)));
+        }
+
+        var icon = new MenuFlyoutSubItem { Text = "Ícone", Icon = new FontIcon { Glyph = ProjectIcons.Default } };
+        foreach (var (glyph, name) in ProjectIcons.All)
+        {
+            var chosen = glyph;
+            icon.Items.Add(Pick(name, new FontIcon { Glyph = glyph }, () => Set(target(), p => p.Icon = chosen)));
+        }
+        return [colour, icon];
+    }
+
+    private static void Set(Project? project, Action<Project> change)
+    {
+        if (project is not null)
+            change(project);
+    }
+
+    private static MenuFlyoutItem Pick(string text, FontIcon glyph, Action apply)
+    {
+        var item = new MenuFlyoutItem { Text = text, Icon = glyph };
+        AutomationProperties.SetName(item, text);
+        item.Click += (_, _) => apply();
+        return item;
+    }
+
+    /// <summary>The brush of a list's colour, or null for none (the caller keeps its own).</summary>
+    public static SolidColorBrush? BrushOf(Project project) => project.Color == Project.NoColor ? null : Ui.ColorBrush(project.Color);
 }
 
 public static class ListMenu

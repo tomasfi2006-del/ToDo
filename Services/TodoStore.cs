@@ -275,11 +275,14 @@ public sealed class TodoStore
     // A renamed list renames the label on each of its tasks.
     private void OnProjectPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not Project project || e.PropertyName != nameof(Project.Name))
+        if (sender is not Project project)
             return;
-        foreach (var item in _items)
-            if (item.ProjectId == project.Id)
-                item.ProjectName = project.Name;
+        if (e.PropertyName == nameof(Project.Name))
+            foreach (var item in _items)
+                if (item.ProjectId == project.Id)
+                    item.ProjectName = project.Name;
+        else if (e.PropertyName is not (nameof(Project.Color) or nameof(Project.Icon)))
+            return;
         ScheduleSave();
     }
 

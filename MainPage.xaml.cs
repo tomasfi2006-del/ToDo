@@ -63,6 +63,7 @@ public sealed partial class MainPage : Page
                     break;
                 case nameof(MainViewModel.CurrentProject):
                     SyncNavSelection();
+                    UpdateHeaderIcon();
                     break;
                 // The selection was dropped from the pane (✕, Apagar): the list follows.
                 case nameof(MainViewModel.SelectionCount):
@@ -157,6 +158,20 @@ public sealed partial class MainPage : Page
         ((RowTemplateSelector)Resources["RowSelector"]).InList = ViewModel.IsProjectView;
         VisualStateManager.GoToState(Nav, ViewModel.IsSearching ? "Search" : ViewModel.View.ToString(), false);
         VisualStateManager.GoToState(this, ViewModel.IsSearching ? "Search" : ViewModel.View.ToString(), false);
+        UpdateHeaderIcon();
+    }
+
+    // The header icon of one of the user's lists has the list's colour, or the accent colour without one.
+    private void UpdateHeaderIcon()
+    {
+        if (!ViewModel.IsProjectView)
+        {
+            HeaderIcon.ClearValue(IconElement.ForegroundProperty);
+            return;
+        }
+        HeaderIcon.Foreground = ViewModel.CurrentProject is { } project && ListStyleMenu.BrushOf(project) is { } brush
+            ? brush
+            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
     }
 
     // Headers don't hover or take focus like task rows; every row gets a name for screen readers.
