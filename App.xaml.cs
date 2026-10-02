@@ -33,17 +33,30 @@ public partial class App : Application
         Window.Activate();
     }
 
+    // Always %LOCALAPPDATA%\Teta, packaged or not: it survives updates and reinstalls (a package's
+    // own folder goes with the package). Data an earlier packaged build kept in its own folder is
+    // copied over the first time, if there is nothing here yet.
     private static string FindDataFolder()
     {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Teta");
         try
         {
-            return Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+            var target = Path.Combine(folder, "teta.json");
+            if (!File.Exists(target))
+            {
+                var old = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "teta.json");
+                if (File.Exists(old))
+                {
+                    Directory.CreateDirectory(folder);
+                    File.Copy(old, target);
+                }
+            }
         }
         catch (Exception)
         {
-            // No package identity (an unpackaged run): there is no app data folder to ask for.
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Teta");
+            // No package identity (an unpackaged run), or the copy failed: nothing to bring over.
         }
+        return folder;
     }
 
     // Leaves a trace of what went wrong in crash.log; the crash itself carries on as usual.
