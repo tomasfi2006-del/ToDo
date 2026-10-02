@@ -775,11 +775,14 @@ public sealed partial class MainViewModel : ObservableObject
         }
         else
         {
-            var shown = TaskViews.InView(Store.Items, View, today, CurrentProject?.Id, View == ViewKind.Logbook ? LogbookDayFilter : null);
-            // The bar offers every tag in the list, also while one of them filters it.
-            ShowTags(View == ViewKind.Trash ? [] : TaskViews.TagsIn(shown));
+            var shown = Subtasks.Gather(
+                TaskViews.InView(Store.Items, View, today, CurrentProject?.Id, View == ViewKind.Logbook ? LogbookDayFilter : null),
+                Store.Items, View, today);
+            // The bar offers every tag in the list, also while one of them filters it, each with
+            // how many rows picking it leaves.
+            ShowTags(View == ViewKind.Trash ? [] : TaskViews.TagCounts(shown));
             Func<TodoItem, bool>? keep = _activeTag is { } tag ? i => TagText.Has(i.Tags, tag) : null;
-            (sections, nested) = Subtasks.Arrange(shown, Store.Items, View, today, keep);
+            (sections, nested) = Subtasks.Arrange(shown, View, today, keep);
         }
         foreach (var item in Store.Items)
             item.IsNested = nested.Contains(item);
@@ -822,19 +825,22 @@ public sealed partial class MainViewModel : ObservableObject
         });
     }
 
-    private void ShowTags(IReadOnlyList<string> names)
+    private void ShowTags(IReadOnlyList<(string Name, int Count)> tags)
     {
         // The filter goes once no task in the list has its tag.
-        if (_activeTag is { } active && !names.Any(n => SameTag(n, active)))
+        if (_activeTag is { } active && !tags.Any(t => SameTag(t.Name, active)))
             _activeTag = null;
-        if (!Tags.Select(t => t.Name).SequenceEqual(names))
+        if (!Tags.Select(t => t.Name).SequenceEqual(tags.Select(t => t.Name)))
         {
             Tags.Clear();
-            foreach (var name in names)
+            foreach (var (name, _) in tags)
                 Tags.Add(new TagChip(name));
         }
-        foreach (var chip in Tags)
-            chip.IsActive = _activeTag is { } tag && SameTag(chip.Name, tag);
+        for (var i = 0; i < Tags.Count; i++)
+        {
+            Tags[i].Count = tags[i].Count;
+            Tags[i].IsActive = _activeTag is { } tag && SameTag(Tags[i].Name, tag);
+        }
         HasTags = Tags.Count > 0;
     }
 

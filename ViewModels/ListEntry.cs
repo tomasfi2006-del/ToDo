@@ -59,7 +59,13 @@ public sealed partial class TagChip(string name) : ObservableObject
     /// <summary>The tag without the '#'.</summary>
     public string Name { get; } = name;
 
-    public string Label => "#" + Name;
+    /// <summary>How many tasks in the list have the tag: the rows picking it leaves.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    public partial int Count { get; set; }
+
+    /// <summary>"casa, 2 tarefas", for screen readers.</summary>
+    public string AccessibleName => Count == 1 ? $"{Name}, 1 tarefa" : $"{Name}, {Count} tarefas";
 
     [ObservableProperty]
     public partial bool IsActive { get; set; }

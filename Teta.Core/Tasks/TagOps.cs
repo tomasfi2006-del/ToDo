@@ -88,11 +88,7 @@ public static class TagOps
     }
 
     /// <summary>Every tag in use, most used first, with how many tasks (trash included) have it.</summary>
-    public static IReadOnlyList<(string Name, int Count)> Usage(IEnumerable<TodoItem> items)
-    {
-        var list = items.ToList();
-        return TaskViews.TagsIn(list).Select(t => (t, list.Count(i => TagText.Has(i.Tags, t)))).ToList();
-    }
+    public static IReadOnlyList<(string Name, int Count)> Usage(IEnumerable<TodoItem> items) => TaskViews.TagCounts(items);
 
     /// <summary>
     /// Tags to suggest while <paramref name="typed"/> is being written: those that start with it

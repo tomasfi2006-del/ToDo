@@ -131,6 +131,7 @@ public class TagTests
         ];
 
         Assert.Equal(["urgente", "casa", "compras", "trabalho"], TaskViews.TagsIn(items));
+        Assert.Equal([("urgente", 3), ("casa", 2), ("compras", 1), ("trabalho", 1)], TaskViews.TagCounts(items));
     }
 }
 

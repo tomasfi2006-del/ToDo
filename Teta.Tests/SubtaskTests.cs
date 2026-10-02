@@ -116,13 +116,13 @@ public class SubtaskTests
         var other = new TodoItem { Title = "outra", When = WhenKind.Today };
         TodoItem[] all = [a, other, parent, b];
 
-        var (sections, nested) = Subtasks.Arrange(TaskViews.InView(all, ViewKind.Today, Today), all, ViewKind.Today, Today);
+        var (sections, nested) = Arranged(all, ViewKind.Today);
 
         Assert.Equal([other, parent, a, b], Assert.Single(sections).Items);
         Assert.Equal([a, b], nested.OrderBy(i => i.Title));
 
         // In its own view, without its parent, a subtask stands alone.
-        var (someday, alone) = Subtasks.Arrange(TaskViews.InView(all, ViewKind.Someday, Today), all, ViewKind.Someday, Today);
+        var (someday, alone) = Arranged(all, ViewKind.Someday);
         Assert.Equal([b], Assert.Single(someday).Items);
         Assert.Empty(alone);
     }
@@ -134,10 +134,31 @@ public class SubtaskTests
         parent.Tags = a.Tags = "#casa";
         TodoItem[] all = [parent, a, b];
 
-        var (sections, _) = Subtasks.Arrange(TaskViews.InView(all, ViewKind.Today, Today), all, ViewKind.Today, Today, i => TagText.Has(i.Tags, "casa"));
+        var (sections, _) = Arranged(all, ViewKind.Today, i => TagText.Has(i.Tags, "casa"));
 
         Assert.Equal([parent, a], Assert.Single(sections).Items);
     }
+
+    [Fact]
+    public void The_tag_bar_counts_the_subtasks_that_come_along()
+    {
+        var (parent, a, b) = Family();
+        b.When = WhenKind.Someday;              // in Today only because its parent is
+        parent.Tags = b.Tags = "#casa";
+        a.Tags = "#praia";
+        TodoItem[] all = [parent, a, b];
+
+        var gathered = Subtasks.Gather(TaskViews.InView(all, ViewKind.Today, Today), all, ViewKind.Today, Today);
+
+        Assert.Equal([("casa", 2), ("praia", 1)], TaskViews.TagCounts(gathered));
+        // What the count says is what the filter leaves.
+        var (sections, _) = Subtasks.Arrange(gathered, ViewKind.Today, Today, i => TagText.Has(i.Tags, "casa"));
+        Assert.Equal(2, sections.Sum(s => s.Items.Count));
+    }
+
+    private static (IReadOnlyList<TaskSection> Sections, HashSet<TodoItem> Nested) Arranged(
+        TodoItem[] all, ViewKind view, Func<TodoItem, bool>? keep = null) =>
+        Subtasks.Arrange(Subtasks.Gather(TaskViews.InView(all, view, Today), all, view, Today), view, Today, keep);
 
     [Fact]
     public void Odd_parents_are_repaired_on_load()
