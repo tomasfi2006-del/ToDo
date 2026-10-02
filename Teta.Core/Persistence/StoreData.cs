@@ -46,10 +46,20 @@ public sealed class TodoData
     public bool IsTrashed { get; set; }
     public DateTimeOffset? TrashedAt { get; set; }
     public Guid? ProjectId { get; set; }
-    public List<ChecklistData>? Checklist { get; set; }
+
+    /// <summary>Before round 4: one checklist without a title. Read, never written.</summary>
+    public List<ChecklistItemData>? Checklist { get; set; }
+
+    public List<ChecklistData>? Checklists { get; set; }
 }
 
 public sealed class ChecklistData
+{
+    public string? Title { get; set; }
+    public List<ChecklistItemData>? Items { get; set; }
+}
+
+public sealed class ChecklistItemData
 {
     public string? Text { get; set; }
     public bool IsDone { get; set; }

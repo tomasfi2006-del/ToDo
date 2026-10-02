@@ -247,11 +247,24 @@ public sealed class TodoRepository
             TrashedAt = d.IsTrashed ? d.TrashedAt : null,
             ProjectId = project,
         };
-        if (d.Checklist is not null)
-            foreach (var c in d.Checklist)
+        // The single checklist of older files becomes the first one, without a title.
+        if (d.Checklist is { Count: > 0 } old)
+            item.Checklists.Add(FromData(new ChecklistData { Items = old }));
+        if (d.Checklists is not null)
+            foreach (var c in d.Checklists)
                 if (c is not null)
-                    item.Checklist.Add(new ChecklistItem { Text = c.Text ?? "", IsDone = c.IsDone });
+                    item.Checklists.Add(FromData(c));
         return item;
+    }
+
+    private static Checklist FromData(ChecklistData d)
+    {
+        var checklist = new Checklist { Title = d.Title ?? "" };
+        if (d.Items is not null)
+            foreach (var c in d.Items)
+                if (c is not null)
+                    checklist.Items.Add(new ChecklistItem { Text = c.Text ?? "", IsDone = c.IsDone });
+        return checklist;
     }
 
     private static TodoData ToData(TodoItem i) => new()
@@ -270,7 +283,11 @@ public sealed class TodoRepository
         IsTrashed = i.IsTrashed,
         TrashedAt = i.TrashedAt,
         ProjectId = i.ProjectId,
-        Checklist = i.Checklist.Count == 0 ? null : i.Checklist.Select(c => new ChecklistData { Text = c.Text, IsDone = c.IsDone }).ToList(),
+        Checklists = i.Checklists.Count == 0 ? null : i.Checklists.Select(c => new ChecklistData
+        {
+            Title = c.Title,
+            Items = c.Items.Select(t => new ChecklistItemData { Text = t.Text, IsDone = t.IsDone }).ToList(),
+        }).ToList(),
     };
 
     internal static DateOnly? ParseDate(string? value)

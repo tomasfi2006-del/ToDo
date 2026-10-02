@@ -234,6 +234,17 @@ function New-Task([System.Diagnostics.Process] $p, [string] $title, [string] $ta
     if (-not (Find-Row $p $title)) { Fail $p "The task '$title' is not in the list." }
 }
 
+# The big title of the list on screen (the menu has small texts with the same names).
+function Find-HeaderTitle([System.Diagnostics.Process] $p, [string] $name) {
+    Find-All $p $Types::Text | Where-Object { $_.Current.Name -eq $name } |
+        Sort-Object { $_.Current.BoundingRectangle.Height } -Descending | Select-Object -First 1
+}
+
+# Every field with this name, also those scrolled out of view, in order.
+function Find-Fields([System.Diagnostics.Process] $p, [string] $name) {
+    @(Find-All $p $Types::Edit -Offscreen | Where-Object { $_.Current.Name -eq $name })
+}
+
 function Fail([System.Diagnostics.Process] $p, [string] $message) {
     Write-Host "::error::$message"
     Show-State $p 'at the failure'
@@ -270,6 +281,20 @@ $script:overlaps = 0
 $app = Start-App
 Save-Screenshot '01-start'
 Show-State $app 'started'
+
+# 1b. The header sits in the same place in every list, whatever its subtitle says.
+$tops = @{}
+foreach ($view in 'Hoje', 'Entrada', 'Lixo') {
+    if ($view -ne 'Hoje') { Select-Item (Find-Nav $app $view) }
+    $title = Find-HeaderTitle $app $view
+    if (-not $title) { Fail $app "No header title in '$view'." }
+    $tops[$view] = $title.Current.BoundingRectangle.Y
+    Write-Host "Header title of '$view' at y=$($tops[$view])"
+}
+Select-Item (Find-Nav $app 'Hoje')
+foreach ($view in 'Entrada', 'Lixo') {
+    if ([Math]::Abs($tops[$view] - $tops['Hoje']) -gt 1) { Fail $app "The header of '$view' is not level with Today's ($($tops[$view]) vs $($tops['Hoje']))." }
+}
 
 # 2. Create a task with the keyboard: Ctrl+N, type, Enter (creates, composer stays), Esc.
 Send-Keys $app '^n'
@@ -411,6 +436,32 @@ if (-not (Find-Row $app 'Lavar loica') -or -not (Find-Row $app 'Regar')) { Fail 
 New-List $app 'Trabalho'
 Assert-Running $app 'while working with lists'
 
+# 10b. A task with two named checklists: both show open on the row, and an item ticks there.
+Invoke-Button $app 'Nova tarefa'
+Set-Value (Find-Named $app $Types::Edit 'Título da tarefa') 'Viagem'
+Invoke-Button $app 'Adicionar checklist'
+Invoke-Button $app 'Adicionar checklist'
+$titles = Find-Fields $app 'Título da checklist'
+$newItems = Find-Fields $app 'Novo item da checklist'
+if ($titles.Count -ne 2 -or $newItems.Count -ne 2) { Fail $app "Expected two checklists in the composer, found $($titles.Count)." }
+Set-Value $titles[0] 'Mala'
+Set-Value $newItems[0] 'Escova'
+Set-Value $titles[1] 'Documentos'
+Set-Value $newItems[1] 'Passaporte'
+Save-Screenshot '15b-checklists-composer'
+Invoke-Button $app 'Criar tarefa'
+Save-Screenshot '15c-checklists-row'
+Show-State $app 'task with checklists'
+Test-Overlaps $app 'Rows with open checklists'
+foreach ($text in 'Mala', 'Documentos') {
+    if (-not (Find-All $app $Types::Text -Offscreen | Where-Object { $_.Current.Name -eq $text })) { Fail $app "The row does not show the checklist '$text'." }
+}
+$passport = Find-All $app $Types::CheckBox -Offscreen | Where-Object { $_.Current.Name -eq 'Passaporte' } | Select-Object -First 1
+if (-not $passport) { Fail $app 'The row does not show the checklist items.' }
+$passport.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+Start-Sleep -Milliseconds 800
+if (-not (Find-Row $app 'Viagem')) { Fail $app 'Ticking an item on the row changed the list.' }
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -438,6 +489,14 @@ if ((($lists | ForEach-Object Name) -join ',') -ne 'Trabalho') {
 $washing = $items | Where-Object Title -eq 'Lavar loica'
 if (-not $washing -or -not $washing.IsTrashed -or $washing.ProjectId -or $washing.Tags -ne '#casa') {
     Write-Host '::error::The deleted list''s task was not saved in the trash, without its list.'
+    exit 1
+}
+
+$trip = $items | Where-Object Title -eq 'Viagem'
+if (-not $trip -or (($trip.Checklists | ForEach-Object Title) -join ',') -ne 'Mala,Documentos' -or
+    $trip.Checklists[0].Items[0].Text -ne 'Escova' -or $trip.Checklists[0].Items[0].IsDone -or
+    $trip.Checklists[1].Items[0].Text -ne 'Passaporte' -or -not $trip.Checklists[1].Items[0].IsDone) {
+    Write-Host '::error::The task''s checklists, or the item ticked on the row, were not saved.'
     exit 1
 }
 

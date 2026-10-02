@@ -18,7 +18,7 @@ public sealed partial class TaskDraft : ObservableObject
 {
     public const int MaxTitleLength = 500;
     public const int MaxNotesLength = 10_000;
-    public const int MaxChecklistItemLength = 300;
+    public const int MaxChecklistItemLength = Checklist.MaxTextLength;
 
     public TaskDraft()
     {
@@ -50,7 +50,8 @@ public sealed partial class TaskDraft : ObservableObject
     [ObservableProperty]
     public partial DateOnly? Deadline { get; set; }
 
-    public ObservableCollection<DraftChecklistItem> Checklist { get; } = [];
+    /// <summary>The checklists being written, each with a title and items.</summary>
+    public ObservableCollection<DraftChecklist> Checklists { get; } = [];
 
     public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
 
@@ -60,7 +61,7 @@ public sealed partial class TaskDraft : ObservableObject
     /// </summary>
     public bool IsDirty =>
         HasTitle || !string.IsNullOrWhiteSpace(Notes) || !string.IsNullOrWhiteSpace(Tags) ||
-        Date is not null || Deadline is not null || Checklist.Any(c => !string.IsNullOrWhiteSpace(c.Text));
+        Date is not null || Deadline is not null || Checklists.Any(c => !c.IsEmpty);
 
     /// <summary>The first thing stopping the draft from becoming a task.</summary>
     public DraftProblem Check(DateOnly today)
@@ -110,11 +111,15 @@ public sealed partial class TaskDraft : ObservableObject
         TaskSchedule.Apply(item, When, Date, today);
         TaskSchedule.AssignProject(item, ProjectId);
 
-        foreach (var entry in Checklist)
+        // Blank checklists are dropped; an item still being typed counts.
+        foreach (var draft in Checklists)
         {
-            var text = entry.Text.Trim();
-            if (text.Length > 0)
-                item.Checklist.Add(new ChecklistItem { Text = text.Length > MaxChecklistItemLength ? text[..MaxChecklistItemLength] : text });
+            var checklist = new Checklist { Title = Checklist.Clip(draft.Title) };
+            foreach (var text in draft.Items.Select(i => i.Text).Append(draft.PendingItem))
+                if (Checklist.Clip(text) is { Length: > 0 } clean)
+                    checklist.Items.Add(new ChecklistItem { Text = clean });
+            if (checklist.HasTitle || checklist.Items.Count > 0)
+                item.Checklists.Add(checklist);
         }
 
         return item;
@@ -126,7 +131,7 @@ public sealed partial class TaskDraft : ObservableObject
         Title = Notes = Tags = "";
         Date = null;
         Deadline = null;
-        Checklist.Clear();
+        Checklists.Clear();
         ProjectId = projectId;
         When = when;
     }
@@ -156,6 +161,32 @@ public sealed partial class TaskDraft : ObservableObject
     // A pasted title can carry line breaks; a title is one line.
     private static string CleanTitle(string title) =>
         string.Join(' ', title.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+}
+
+/// <summary>A checklist in the composer.</summary>
+public sealed partial class DraftChecklist : ObservableObject
+{
+    public DraftChecklist() => Title = PendingItem = "";
+
+    [ObservableProperty]
+    public partial string Title { get; set; }
+
+    public ObservableCollection<DraftChecklistItem> Items { get; } = [];
+
+    /// <summary>What's typed in the "add item" box and not added yet.</summary>
+    [ObservableProperty]
+    public partial string PendingItem { get; set; }
+
+    public bool IsEmpty =>
+        string.IsNullOrWhiteSpace(Title) && string.IsNullOrWhiteSpace(PendingItem) && Items.All(i => string.IsNullOrWhiteSpace(i.Text));
+
+    /// <summary>Adds what's in the "add item" box as an item, and empties the box.</summary>
+    public void AddPending()
+    {
+        if (Checklist.Clip(PendingItem) is { Length: > 0 } text)
+            Items.Add(new DraftChecklistItem(text));
+        PendingItem = "";
+    }
 }
 
 public sealed partial class DraftChecklistItem : ObservableObject

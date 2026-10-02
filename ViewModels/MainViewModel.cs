@@ -627,10 +627,11 @@ public sealed partial class MainViewModel : ObservableObject
             _ => "\uE74D",
         };
 
-        var tally = count switch { 0 => "", 1 => "1 tarefa", _ => $"{count} tarefas" };
+        // Never empty: the header keeps the same height, so every list's title sits in the same place.
+        var tally = count switch { 0 => "Sem tarefas", 1 => "1 tarefa", _ => $"{count} tarefas" };
         Subtitle = View switch
         {
-            ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (tally.Length > 0 ? " · " + tally : ""),
+            ViewKind.Today => PtDates.Capitalize(PtDates.Long(today, today)) + (count > 0 ? " · " + tally : ""),
             ViewKind.Project when CurrentProject is { } project && _progress.TryGetValue(project.Id, out var p) => ListEntry.Describe(p.Done, p.Total),
             _ => tally,
         };

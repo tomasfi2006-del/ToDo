@@ -27,10 +27,13 @@ public class TaskSearchTests
     public void Every_word_has_to_be_somewhere_in_the_task()
     {
         var item = new TodoItem { Title = "Comprar pão", Notes = "Na padaria do bairro", Tags = "#casa", ProjectName = "Mercearia" };
-        item.Checklist.Add(new ChecklistItem { Text = "Fermento" });
+        var list = new Checklist { Title = "Receita" };
+        list.Items.Add(new ChecklistItem { Text = "Fermento" });
+        item.Checklists.Add(list);
 
         Assert.Equal([item], Found([item], "pão padaria"));
         Assert.Equal([item], Found([item], "fermento comprar"));
+        Assert.Equal([item], Found([item], "receita"));
         Assert.Equal([item], Found([item], "mercearia"));
         Assert.Equal([item], Found([item], "casa"));
         Assert.Empty(Found([item], "pão leite"));

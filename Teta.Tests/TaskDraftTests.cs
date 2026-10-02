@@ -65,17 +65,26 @@ public class TaskDraftTests
             Tags = "trabalho, #casa ##Casa",
             Deadline = Today.AddDays(3),
         };
-        draft.Checklist.Add(new DraftChecklistItem("  Slides "));
-        draft.Checklist.Add(new DraftChecklistItem("   "));
-        draft.Checklist.Add(new DraftChecklistItem("Agenda"));
+        var slides = new DraftChecklist { Title = " Apresentação ", PendingItem = "Ensaiar" };
+        slides.Items.Add(new DraftChecklistItem("  Slides "));
+        slides.Items.Add(new DraftChecklistItem("   "));
+        slides.Items.Add(new DraftChecklistItem("Agenda"));
+        draft.Checklists.Add(slides);
+        draft.Checklists.Add(new DraftChecklist { Title = "   " });
+        var untitled = new DraftChecklist();
+        untitled.Items.Add(new DraftChecklistItem("Café"));
+        draft.Checklists.Add(untitled);
 
         var item = Create(draft);
 
         Assert.Equal("Levar o portátil.", item.Notes);
         Assert.Equal("#trabalho #casa", item.Tags);
         Assert.Equal(Today.AddDays(3), item.Deadline);
-        Assert.Equal(["Slides", "Agenda"], item.Checklist.Select(c => c.Text));
-        Assert.All(item.Checklist, c => Assert.False(c.IsDone));
+        // Blank checklists and items go; the item still in the "add" box stays.
+        Assert.Equal(["Apresentação", ""], item.Checklists.Select(c => c.Title));
+        Assert.Equal(["Slides", "Agenda", "Ensaiar"], item.Checklists[0].Items.Select(c => c.Text));
+        Assert.Equal(["Café"], item.Checklists[1].Items.Select(c => c.Text));
+        Assert.All(item.Checklists.SelectMany(c => c.Items), c => Assert.False(c.IsDone));
         Assert.Equal(Now, item.CreatedAt);
         Assert.False(item.IsDone);
         Assert.False(item.IsTrashed);
@@ -145,14 +154,14 @@ public class TaskDraftTests
     public void Clear_empties_everything_and_selects_the_given_choice()
     {
         var draft = new TaskDraft { Title = "x", Notes = "n", Tags = "#t", When = WhenChoice.Date, Date = Today, Deadline = Today };
-        draft.Checklist.Add(new DraftChecklistItem("c"));
+        draft.Checklists.Add(new DraftChecklist { Title = "c" });
         Assert.True(draft.IsDirty);
 
         draft.Clear(WhenChoice.Someday);
 
         Assert.False(draft.IsDirty);
         Assert.Equal(WhenChoice.Someday, draft.When);
-        Assert.Empty(draft.Checklist);
+        Assert.Empty(draft.Checklists);
         Assert.Null(draft.Date);
         Assert.Null(draft.Deadline);
     }
@@ -229,6 +238,21 @@ public class TaskDraftTests
 
         draft.Clear(WhenChoice.Inbox, list);
         Assert.Equal((WhenChoice.Inbox, (Guid?)null), (draft.When, draft.ProjectId));
+    }
+
+    [Fact]
+    public void An_empty_checklist_does_not_make_the_draft_dirty()
+    {
+        var draft = new TaskDraft();
+        draft.Checklists.Add(new DraftChecklist());
+        Assert.False(draft.IsDirty);
+
+        draft.Checklists[0].PendingItem = "Pão";
+        Assert.True(draft.IsDirty);
+
+        draft.Checklists[0].AddPending();
+        Assert.Equal("", draft.Checklists[0].PendingItem);
+        Assert.Equal("Pão", Assert.Single(draft.Checklists[0].Items).Text);
     }
 
     [Fact]

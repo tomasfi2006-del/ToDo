@@ -377,30 +377,52 @@ public sealed partial class MainPage : Page
             project => ViewModel.Composer.Draft.ProjectId = project?.Id,
             () => NewListAsync(open: false));
 
-    private void NewChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
+    private void AddChecklist_Click(object sender, RoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter || sender is not TextBox box)
+        ViewModel.Composer.Draft.Checklists.Add(new DraftChecklist());
+        // Straight to the new checklist's title, once it's laid out.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (ComposerChecklists?.ContainerFromIndex(ComposerChecklists.Items.Count - 1) is DependencyObject block)
+                Ui.FocusTagged(block, "Title");
+        });
+    }
+
+    private void RemoveChecklist_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is DraftChecklist checklist)
+            ViewModel.Composer.Draft.Checklists.Remove(checklist);
+    }
+
+    // Enter in a checklist's title or in one of its items moves on to adding the next item.
+    private void ChecklistTitle_KeyDown(object sender, KeyRoutedEventArgs e) => FocusNewItem(sender, e);
+
+    private void ChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e) => FocusNewItem(sender, e);
+
+    private static void FocusNewItem(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || sender is not DependencyObject field)
             return;
-        var text = box.Text.Trim();
-        if (text.Length > 0)
-            ViewModel.Composer.Draft.Checklist.Add(new DraftChecklistItem(text));
-        box.Text = "";
+        if (Ui.FindAncestor(field, a => a is FrameworkElement { Tag: "ChecklistBlock" }) is { } block)
+            Ui.FocusTagged(block, "NewItem");
         e.Handled = true;
     }
 
-    // Enter in an existing item moves on to adding the next one.
-    private void ChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
+    private void NewChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter)
+        if (e.Key != VirtualKey.Enter || (sender as FrameworkElement)?.DataContext is not DraftChecklist checklist)
             return;
-        NewChecklistItem?.Focus(FocusState.Programmatic);
+        checklist.AddPending();
         e.Handled = true;
     }
 
     private void RemoveChecklistItem_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is DraftChecklistItem item)
-            ViewModel.Composer.Draft.Checklist.Remove(item);
+        if ((sender as FrameworkElement)?.DataContext is not DraftChecklistItem item)
+            return;
+        foreach (var checklist in ViewModel.Composer.Draft.Checklists)
+            if (checklist.Items.Remove(item))
+                return;
     }
 
     private void NoticeAction_Click(object sender, RoutedEventArgs e)

@@ -60,22 +60,53 @@ public class TagTextTests
 public class TodoItemTests
 {
     [Fact]
-    public void Details_follow_notes_tags_and_checklist()
+    public void Details_follow_notes_and_tags()
+    {
+        var item = new TodoItem { Title = "x" };
+        Assert.False(item.HasDetails);
+
+        item.Tags = "#a";
+
+        Assert.True(item.HasDetails);
+    }
+
+    [Fact]
+    public void Checklists_add_up_and_every_change_is_announced()
     {
         var item = new TodoItem { Title = "x" };
         var changed = new List<string?>();
         item.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.False(item.HasChecklist);
+
+        var shopping = new Checklist { Title = "Compras" };
+        shopping.Items.Add(new ChecklistItem { Text = "Pão" });
+        item.Checklists.Add(shopping);
+        var packing = new Checklist();
+        packing.Items.Add(new ChecklistItem { Text = "Fita", IsDone = true });
+        item.Checklists.Add(packing);
+
+        Assert.True(item.HasChecklist);
         Assert.False(item.HasDetails);
+        Assert.Equal("1/2", item.ChecklistSummary);
+        Assert.Equal("0/1", shopping.Summary);
+        Assert.Equal("Checklist", packing.DisplayTitle);
+        Assert.Contains(nameof(TodoItem.HasChecklist), changed);
 
-        item.Checklist.Add(new ChecklistItem { Text = "a" });
-        Assert.True(item.HasDetails);
-        Assert.Equal("0/1", item.ChecklistSummary);
-        Assert.Contains(nameof(TodoItem.HasDetails), changed);
+        // Ticking an item, renaming a checklist or editing an item's text all reach the task (and the store).
+        foreach (var change in new Action[] { () => shopping.Items[0].IsDone = true, () => shopping.Title = "Mercado", () => packing.Items[0].Text = "Cola" })
+        {
+            changed.Clear();
+            change();
+            Assert.Contains(nameof(TodoItem.ChecklistSummary), changed);
+        }
+        Assert.Equal("2/2", item.ChecklistSummary);
 
+        // A removed checklist no longer speaks for the task.
+        item.Checklists.Remove(shopping);
         changed.Clear();
-        item.Checklist[0].IsDone = true;
+        shopping.Items[0].IsDone = false;
+        Assert.Empty(changed);
         Assert.Equal("1/1", item.ChecklistSummary);
-        Assert.Contains(nameof(TodoItem.ChecklistSummary), changed);
     }
 
     [Fact]

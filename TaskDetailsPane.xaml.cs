@@ -102,29 +102,73 @@ public sealed partial class TaskDetailsPane : UserControl
             item.Deadline = null;
     }
 
-    private void NewChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
+    private void AddChecklist_Click(object sender, RoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter || Item is not { } item)
+        if (Item is not { } item)
             return;
-        var text = NewChecklistItem.Text.Trim();
-        if (text.Length > 0)
-            item.Checklist.Add(new ChecklistItem { Text = text.Length > TaskDraft.MaxChecklistItemLength ? text[..TaskDraft.MaxChecklistItemLength] : text });
-        NewChecklistItem.Text = "";
+        item.Checklists.Add(new Checklist());
+        // Straight to the new checklist's title, once it's laid out.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (ChecklistsList.ContainerFromIndex(ChecklistsList.Items.Count - 1) is DependencyObject block)
+                Ui.FocusTagged(block, "Title");
+        });
+    }
+
+    private async void RemoveChecklist_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not Checklist checklist || Item is not { } item)
+            return;
+        // A checklist with items can't come back: ask first.
+        if (checklist.Items.Count > 0 &&
+            !await Dialogs.ConfirmAsync(XamlRoot, "Apagar a checklist?", $"«{checklist.DisplayTitle}» e os {checklist.Items.Count} itens dela vão ser apagados.", "Apagar"))
+            return;
+        item.Checklists.Remove(checklist);
+    }
+
+    // Enter in a checklist's title or in one of its items moves on to adding the next item.
+    private void ChecklistTitle_KeyDown(object sender, KeyRoutedEventArgs e) => FocusNewItem(sender, e);
+
+    private void ChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e) => FocusNewItem(sender, e);
+
+    private static void FocusNewItem(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || sender is not DependencyObject field)
+            return;
+        if (Ui.FindAncestor(field, a => a is FrameworkElement { Tag: "ChecklistBlock" }) is { } block)
+            Ui.FocusTagged(block, "NewItem");
         e.Handled = true;
     }
 
-    private void ChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
+    private void NewChecklistItem_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter)
+        if (e.Key != VirtualKey.Enter || sender is not TextBox box)
             return;
-        NewChecklistItem.Focus(FocusState.Programmatic);
+        AddItem(box);
         e.Handled = true;
+    }
+
+    // Leaving the box keeps what was typed, as an item.
+    private void NewChecklistItem_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+            AddItem(box);
+    }
+
+    private static void AddItem(TextBox box)
+    {
+        if (box.DataContext is Checklist checklist && Checklist.Clip(box.Text) is { Length: > 0 } text)
+            checklist.Items.Add(new ChecklistItem { Text = text });
+        box.Text = "";
     }
 
     private void RemoveChecklistItem_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is ChecklistItem entry)
-            Item?.Checklist.Remove(entry);
+        if ((sender as FrameworkElement)?.DataContext is not ChecklistItem entry || Item is not { } item)
+            return;
+        foreach (var checklist in item.Checklists)
+            if (checklist.Items.Remove(entry))
+                return;
     }
 
     private void Trash_Click(object sender, RoutedEventArgs e)

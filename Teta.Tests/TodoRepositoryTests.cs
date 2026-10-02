@@ -40,8 +40,11 @@ public sealed class TodoRepositoryTests : IDisposable
             Tags = "#casa #férias",
             ProjectId = casa.Id,
         };
-        item.Checklist.Add(new ChecklistItem { Text = "Pão", IsDone = true });
-        item.Checklist.Add(new ChecklistItem { Text = "Leite" });
+        var shopping = new Checklist { Title = "Compras" };
+        shopping.Items.Add(new ChecklistItem { Text = "Pão", IsDone = true });
+        shopping.Items.Add(new ChecklistItem { Text = "Leite" });
+        item.Checklists.Add(shopping);
+        item.Checklists.Add(new Checklist { Title = "Vazia" });
         var evening = new TodoItem { Title = "Ler", When = WhenKind.Today, IsEvening = true, IsDone = true, CompletedAt = DateTimeOffset.Now };
 
         var repository = Repository();
@@ -62,7 +65,9 @@ public sealed class TodoRepositoryTests : IDisposable
         Assert.Equal(item.Deadline, loaded.Deadline);
         Assert.Equal(item.Tags, loaded.Tags);
         Assert.Equal(item.ProjectId, loaded.ProjectId);
-        Assert.Equal([("Pão", true), ("Leite", false)], loaded.Checklist.Select(c => (c.Text, c.IsDone)));
+        Assert.Equal(["Compras", "Vazia"], loaded.Checklists.Select(c => c.Title));
+        Assert.Equal([("Pão", true), ("Leite", false)], loaded.Checklists[0].Items.Select(c => (c.Text, c.IsDone)));
+        Assert.Empty(loaded.Checklists[1].Items);
         Assert.True(result.Items[1].IsEvening);
         Assert.True(result.Items[1].IsDone);
         Assert.Equal(evening.CompletedAt, result.Items[1].CompletedAt);
@@ -107,7 +112,11 @@ public sealed class TodoRepositoryTests : IDisposable
         Assert.Equal(new DateOnly(2026, 10, 3), dinner.Deadline);
         Assert.Equal(projectId, dinner.ProjectId);
         Assert.Equal("#casa", dinner.Tags);
-        Assert.Equal("Massa", Assert.Single(dinner.Checklist).Text);
+        // The one checklist of the old format becomes a checklist without a title.
+        var checklist = Assert.Single(dinner.Checklists);
+        Assert.Equal("", checklist.Title);
+        Assert.Equal("Massa", Assert.Single(checklist.Items).Text);
+        Assert.Empty(result.Items[1].Checklists);
         var dentist = result.Items[1];
         Assert.Equal(WhenKind.Upcoming, dentist.When);
         Assert.False(dentist.IsEvening);

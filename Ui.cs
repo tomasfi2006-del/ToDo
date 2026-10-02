@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Teta.Models;
 using Teta.ViewModels;
 using Windows.UI.Text;
@@ -28,6 +29,33 @@ public static class Ui
     public static bool Not(bool value) => !value;
 
     public static bool Either(bool a, bool b) => a || b;
+
+    /// <summary>The nearest element above <paramref name="element"/> that matches, if any.</summary>
+    public static DependencyObject? FindAncestor(DependencyObject element, Func<DependencyObject, bool> match)
+    {
+        for (var e = VisualTreeHelper.GetParent(element); e is not null; e = VisualTreeHelper.GetParent(e))
+            if (match(e))
+                return e;
+        return null;
+    }
+
+    /// <summary>The first element below <paramref name="root"/> that matches, if any.</summary>
+    public static T? FindDescendant<T>(DependencyObject root, Func<T, bool> match) where T : class
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T found && match(found))
+                return found;
+            if (FindDescendant(child, match) is { } deeper)
+                return deeper;
+        }
+        return null;
+    }
+
+    /// <summary>Focuses the text box tagged <paramref name="tag"/> inside <paramref name="root"/>.</summary>
+    public static void FocusTagged(DependencyObject root, string tag) =>
+        FindDescendant<TextBox>(root, box => box.Tag as string == tag)?.Focus(FocusState.Programmatic);
 
     /// <summary>The "Lista" button: the list's name, or "Sem lista".</summary>
     public static string ListLabel(string? name) => string.IsNullOrEmpty(name) ? "Sem lista" : name;

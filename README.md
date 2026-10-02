@@ -24,6 +24,10 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Pesquisa** na barra de título (`Ctrl+F`). Procura no título, nas notas, na checklist, nas etiquetas e no nome da lista, sem ligar a acentos nem a maiúsculas ("loiça" encontra "loica"). Com várias palavras, têm de aparecer todas; `#casa` procura essa etiqueta. Entra o Registo e fica de fora o Lixo.
 - **Filtro por etiqueta**: por cima de cada lista há uma barra com as etiquetas que lá existem. Um clique mostra só as tarefas com essa etiqueta; outro clique mostra todas.
 
+**Ronda 4, em curso:**
+- **Várias checklists** por tarefa, cada uma com título ("Mala", "Documentos"). Ficam **abertas na linha** da tarefa, e os itens marcam-se ali mesmo, sem abrir a tarefa. No criador e no painel, "Adicionar checklist" junta outra. As tarefas antigas ficam com a sua checklist, sem título.
+- O cabeçalho fica na mesma posição em todas as listas.
+
 ## Requisitos
 
 - Windows 10 1809 (build 17763) ou mais recente.
@@ -63,7 +67,7 @@ Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais len
 | `Esc` no criador | Fecha; o rascunho fica guardado até criares ou descartares |
 | `Esc` no painel de detalhes | Fecha o painel |
 | `Enter` no título do painel | Passa para as notas |
-| `Enter` num item da checklist | Vai para a linha de adicionar outro item |
+| `Enter` no título ou num item de uma checklist | Vai para a linha de adicionar outro item |
 | `Ctrl+F` | Vai para a pesquisa |
 | `Esc` na pesquisa | Limpa a pesquisa e volta à lista |
 | `Enter` no nome de uma lista nova | Cria a lista |
@@ -100,8 +104,10 @@ A cada push, `.github/workflows/ci.yml`:
    - abre a app e cria uma tarefa com o teclado;
    - abre-a no painel, muda-lhe o nome e conclui-a;
    - apaga outra e confirma que está no Lixo;
+   - confirma que o cabeçalho fica no mesmo sítio em Hoje, Entrada e Lixo;
    - cria a lista "Casa" com duas tarefas, filtra pela etiqueta `#casa` e procura "loiça";
    - elimina a lista e confirma que as tarefas foram para o Lixo;
+   - cria uma tarefa com duas checklists e marca um item na própria linha;
    - reinicia e confirma o que ficou guardado, listas incluídas.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.

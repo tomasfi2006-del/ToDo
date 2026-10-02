@@ -16,7 +16,7 @@ public partial class TodoItem : ObservableObject
     public TodoItem()
     {
         Title = Notes = Tags = ProjectName = "";
-        Checklist.CollectionChanged += OnChecklistChanged;
+        Checklists.CollectionChanged += OnChecklistsChanged;
     }
 
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -76,17 +76,19 @@ public partial class TodoItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasProject))]
     public partial string ProjectName { get; set; }
 
-    public ObservableCollection<ChecklistItem> Checklist { get; } = [];
+    /// <summary>Its checklists, each with a title and items, shown open on the row.</summary>
+    public ObservableCollection<Checklist> Checklists { get; } = [];
 
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Sem título" : Title;
     public bool HasNotes => !string.IsNullOrWhiteSpace(Notes);
     public bool HasTags => !string.IsNullOrWhiteSpace(Tags);
-    public bool HasChecklist => Checklist.Count > 0;
+    public bool HasChecklist => Checklists.Count > 0;
 
-    /// <summary>Anything for the row's second line: notes, checklist or tags.</summary>
-    public bool HasDetails => HasNotes || HasTags || HasChecklist;
+    /// <summary>Anything for the row's second line: notes or tags. Checklists have their own block.</summary>
+    public bool HasDetails => HasNotes || HasTags;
 
-    public string ChecklistSummary => $"{Checklist.Count(c => c.IsDone)}/{Checklist.Count}";
+    /// <summary>Done items out of all, across every checklist: "2/5".</summary>
+    public string ChecklistSummary => $"{Checklists.Sum(c => c.DoneCount)}/{Checklists.Sum(c => c.Items.Count)}";
     public bool HasProject => ProjectName.Length > 0;
 
     /// <summary>
@@ -142,34 +144,20 @@ public partial class TodoItem : ObservableObject
             OnPropertyChanged(nameof(WhenText));
     }
 
-    private void OnChecklistChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnChecklistsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.NewItems is not null)
-            foreach (ChecklistItem c in e.NewItems)
-                c.PropertyChanged += OnChecklistItemChanged;
+            foreach (Checklist c in e.NewItems)
+                c.ContentChanged += OnChecklistContentChanged;
         if (e.OldItems is not null)
-            foreach (ChecklistItem c in e.OldItems)
-                c.PropertyChanged -= OnChecklistItemChanged;
+            foreach (Checklist c in e.OldItems)
+                c.ContentChanged -= OnChecklistContentChanged;
+        OnPropertyChanged(nameof(HasChecklist));
         NotifyChecklist();
     }
 
-    private void OnChecklistItemChanged(object? sender, PropertyChangedEventArgs e) => NotifyChecklist();
+    private void OnChecklistContentChanged(object? sender, EventArgs e) => NotifyChecklist();
 
-    private void NotifyChecklist()
-    {
-        OnPropertyChanged(nameof(HasChecklist));
-        OnPropertyChanged(nameof(ChecklistSummary));
-        OnPropertyChanged(nameof(HasDetails));
-    }
-}
-
-public partial class ChecklistItem : ObservableObject
-{
-    public ChecklistItem() => Text = "";
-
-    [ObservableProperty]
-    public partial string Text { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsDone { get; set; }
+    // Raised for any change inside the checklists, titles and item texts included: the store saves on it.
+    private void NotifyChecklist() => OnPropertyChanged(nameof(ChecklistSummary));
 }

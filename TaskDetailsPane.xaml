@@ -212,64 +212,110 @@
                 </StackPanel>
 
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="CHECKLIST" />
-                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Editor.Item.Checklist, Mode=OneWay}">
+                    <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
+                    <ItemsControl
+                        x:Name="ChecklistsList"
+                        IsTabStop="False"
+                        ItemsSource="{x:Bind ViewModel.Editor.Item.Checklists, Mode=OneWay}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:ChecklistItem">
-                                <Grid ColumnSpacing="4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <CheckBox
-                                        MinWidth="0"
-                                        Padding="0"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.Name="{x:Bind Text, Mode=OneWay}"
-                                        IsChecked="{x:Bind IsDone, Mode=TwoWay}" />
-                                    <TextBox
-                                        Grid.Column="1"
-                                        AutomationProperties.Name="Item da checklist"
-                                        FontSize="13"
-                                        KeyDown="ChecklistItem_KeyDown"
-                                        MaxLength="300"
-                                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
-                                        Style="{StaticResource BareTextBox}"
-                                        Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <Button
-                                        Grid.Column="2"
-                                        AutomationProperties.Name="Remover item"
-                                        Click="RemoveChecklistItem_Click"
-                                        Style="{StaticResource GhostButton}"
-                                        ToolTipService.ToolTip="Remover item">
-                                        <FontIcon FontSize="10" Glyph="&#xE711;" />
-                                    </Button>
-                                </Grid>
+                            <!-- One checklist: its title, its items, and a box that adds the next one. -->
+                            <DataTemplate x:DataType="m:Checklist">
+                                <StackPanel Margin="0,0,0,10" Tag="ChecklistBlock">
+                                    <Grid ColumnSpacing="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox
+                                            AutomationProperties.Name="Título da checklist"
+                                            FontSize="13"
+                                            FontWeight="SemiBold"
+                                            KeyDown="ChecklistTitle_KeyDown"
+                                            MaxLength="300"
+                                            PlaceholderText="Título da checklist (opcional)"
+                                            Style="{StaticResource BareTextBox}"
+                                            Tag="Title"
+                                            Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button
+                                            Grid.Column="1"
+                                            AutomationProperties.Name="Apagar checklist"
+                                            Click="RemoveChecklist_Click"
+                                            Style="{StaticResource GhostButton}"
+                                            ToolTipService.ToolTip="Apagar checklist">
+                                            <FontIcon FontSize="11" Glyph="&#xE74D;" />
+                                        </Button>
+                                    </Grid>
+                                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="m:ChecklistItem">
+                                                <Grid ColumnSpacing="4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox
+                                                        MinWidth="0"
+                                                        Padding="0"
+                                                        VerticalAlignment="Center"
+                                                        AutomationProperties.Name="{x:Bind Text, Mode=OneWay}"
+                                                        IsChecked="{x:Bind IsDone, Mode=TwoWay}" />
+                                                    <TextBox
+                                                        Grid.Column="1"
+                                                        AutomationProperties.Name="Item da checklist"
+                                                        FontSize="13"
+                                                        KeyDown="ChecklistItem_KeyDown"
+                                                        MaxLength="300"
+                                                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                                                        Style="{StaticResource BareTextBox}"
+                                                        Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <Button
+                                                        Grid.Column="2"
+                                                        AutomationProperties.Name="Remover item"
+                                                        Click="RemoveChecklistItem_Click"
+                                                        Style="{StaticResource GhostButton}"
+                                                        ToolTipService.ToolTip="Remover item">
+                                                        <FontIcon FontSize="10" Glyph="&#xE711;" />
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon
+                                            Width="20"
+                                            VerticalAlignment="Center"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                            Glyph="&#xE710;" />
+                                        <TextBox
+                                            Grid.Column="1"
+                                            AutomationProperties.Name="Novo item da checklist"
+                                            FontSize="13"
+                                            KeyDown="NewChecklistItem_KeyDown"
+                                            LostFocus="NewChecklistItem_LostFocus"
+                                            MaxLength="300"
+                                            PlaceholderText="Adicionar item (Enter)"
+                                            Style="{StaticResource BareTextBox}"
+                                            Tag="NewItem" />
+                                    </Grid>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon
-                            Width="20"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Glyph="&#xE710;" />
-                        <TextBox
-                            x:Name="NewChecklistItem"
-                            Grid.Column="1"
-                            AutomationProperties.Name="Novo item da checklist"
-                            FontSize="13"
-                            KeyDown="NewChecklistItem_KeyDown"
-                            MaxLength="300"
-                            PlaceholderText="Adicionar item (Enter)"
-                            Style="{StaticResource BareTextBox}" />
-                    </Grid>
+                    <Button
+                        AutomationProperties.Name="Adicionar checklist"
+                        Click="AddChecklist_Click"
+                        Style="{StaticResource GhostButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="12" Glyph="&#xE710;" />
+                            <TextBlock Text="Adicionar checklist" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

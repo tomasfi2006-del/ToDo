@@ -58,6 +58,47 @@
             </Grid>
         </DataTemplate>
 
+        <!-- A checklist on a task row, always open: its title and progress, and items that tick
+             right there, without opening the task. -->
+        <DataTemplate x:Key="RowChecklistTemplate" x:DataType="m:Checklist">
+            <StackPanel Margin="0,6,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon
+                        FontSize="11"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Glyph="&#xE9D5;" />
+                    <TextBlock
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind DisplayTitle, Mode=OneWay}" />
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Text="{x:Bind Summary, Mode=OneWay}" />
+                </StackPanel>
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="m:ChecklistItem">
+                            <CheckBox
+                                MinWidth="0"
+                                MinHeight="28"
+                                Padding="6,0,0,0"
+                                AutomationProperties.Name="{x:Bind Text, Mode=OneWay}"
+                                IsChecked="{x:Bind IsDone, Mode=TwoWay}">
+                                <TextBlock
+                                    FontSize="13"
+                                    Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}"
+                                    Text="{x:Bind Text, Mode=OneWay}"
+                                    TextDecorations="{x:Bind local:Ui.Strike(IsDone), Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
         <!-- A task row: the circle completes it, the rest opens it in the details pane.
              The second line names its list, if it has one. -->
         <DataTemplate x:Key="TaskTemplate" x:DataType="m:TodoItem">
@@ -119,18 +160,6 @@
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                             Glyph="&#xE8A5;"
                             Visibility="{x:Bind local:Ui.Visible(HasNotes), Mode=OneWay}" />
-                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasChecklist), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon
-                                    FontSize="10"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE9D5;" />
-                                <TextBlock
-                                    FontSize="11"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="{x:Bind ChecklistSummary, Mode=OneWay}" />
-                            </StackPanel>
-                        </Border>
                         <TextBlock
                             MaxWidth="260"
                             FontSize="12"
@@ -139,6 +168,14 @@
                             TextTrimming="CharacterEllipsis"
                             Visibility="{x:Bind local:Ui.Visible(HasTags), Mode=OneWay}" />
                     </StackPanel>
+                    <ItemsControl
+                        x:Name="OpenChecklists"
+                        x:Load="{x:Bind HasChecklist, Mode=OneWay}"
+                        IsEnabled="{x:Bind local:Ui.Not(IsTrashed), Mode=OneWay}"
+                        IsTabStop="False"
+                        ItemTemplate="{StaticResource RowChecklistTemplate}"
+                        ItemsSource="{x:Bind Checklists}"
+                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}" />
                 </StackPanel>
 
                 <StackPanel
@@ -224,18 +261,6 @@
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                             Glyph="&#xE8A5;"
                             Visibility="{x:Bind local:Ui.Visible(HasNotes), Mode=OneWay}" />
-                        <Border Style="{StaticResource Pill}" Visibility="{x:Bind local:Ui.Visible(HasChecklist), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon
-                                    FontSize="10"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE9D5;" />
-                                <TextBlock
-                                    FontSize="11"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="{x:Bind ChecklistSummary, Mode=OneWay}" />
-                            </StackPanel>
-                        </Border>
                         <TextBlock
                             MaxWidth="260"
                             FontSize="12"
@@ -244,6 +269,14 @@
                             TextTrimming="CharacterEllipsis"
                             Visibility="{x:Bind local:Ui.Visible(HasTags), Mode=OneWay}" />
                     </StackPanel>
+                    <ItemsControl
+                        x:Name="OpenChecklists"
+                        x:Load="{x:Bind HasChecklist, Mode=OneWay}"
+                        IsEnabled="{x:Bind local:Ui.Not(IsTrashed), Mode=OneWay}"
+                        IsTabStop="False"
+                        ItemTemplate="{StaticResource RowChecklistTemplate}"
+                        ItemsSource="{x:Bind Checklists}"
+                        Opacity="{x:Bind local:Ui.Dim(IsDone), Mode=OneWay}" />
                 </StackPanel>
 
                 <StackPanel
@@ -303,6 +336,62 @@
                     <FontIcon FontSize="10" Glyph="&#xE711;" />
                 </Button>
             </Grid>
+        </DataTemplate>
+
+        <!-- A checklist in the composer: a title, its items, and a box that adds the next one. -->
+        <DataTemplate x:Key="DraftChecklistGroupTemplate" x:DataType="t:DraftChecklist">
+            <StackPanel Margin="0,0,0,10" Tag="ChecklistBlock">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        AutomationProperties.Name="Título da checklist"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        KeyDown="ChecklistTitle_KeyDown"
+                        MaxLength="300"
+                        PlaceholderText="Título da checklist (opcional)"
+                        Style="{StaticResource BareTextBox}"
+                        Tag="Title"
+                        Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        Grid.Column="1"
+                        AutomationProperties.Name="Apagar checklist"
+                        Click="RemoveChecklist_Click"
+                        Style="{StaticResource GhostButton}"
+                        ToolTipService.ToolTip="Apagar checklist">
+                        <FontIcon FontSize="11" Glyph="&#xE74D;" />
+                    </Button>
+                </Grid>
+                <ItemsControl
+                    IsTabStop="False"
+                    ItemTemplate="{StaticResource DraftChecklistTemplate}"
+                    ItemsSource="{x:Bind Items}" />
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon
+                        Width="13"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Glyph="&#xE710;" />
+                    <TextBox
+                        Grid.Column="1"
+                        AutomationProperties.Name="Novo item da checklist"
+                        FontSize="13"
+                        KeyDown="NewChecklistItem_KeyDown"
+                        MaxLength="300"
+                        PlaceholderText="Adicionar item (Enter)"
+                        Style="{StaticResource BareTextBox}"
+                        Tag="NewItem"
+                        Text="{x:Bind PendingItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </StackPanel>
         </DataTemplate>
 
         <local:RowTemplateSelector
@@ -494,8 +583,7 @@
                             FontSize="13"
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                             Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                            TextTrimming="CharacterEllipsis"
-                            Visibility="{x:Bind local:Ui.VisibleIf(ViewModel.Subtitle), Mode=OneWay}" />
+                            TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <Button
                         Grid.Column="2"
@@ -791,32 +879,21 @@
                                         </StackPanel>
 
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Caption}" Text="CHECKLIST" />
+                                            <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
                                             <ItemsControl
+                                                x:Name="ComposerChecklists"
                                                 IsTabStop="False"
-                                                ItemTemplate="{StaticResource DraftChecklistTemplate}"
-                                                ItemsSource="{x:Bind ViewModel.Composer.Draft.Checklist}" />
-                                            <Grid ColumnSpacing="10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <FontIcon
-                                                    Width="13"
-                                                    VerticalAlignment="Center"
-                                                    FontSize="12"
-                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                                    Glyph="&#xE710;" />
-                                                <TextBox
-                                                    x:Name="NewChecklistItem"
-                                                    Grid.Column="1"
-                                                    AutomationProperties.Name="Novo item da checklist"
-                                                    FontSize="13"
-                                                    KeyDown="NewChecklistItem_KeyDown"
-                                                    MaxLength="300"
-                                                    PlaceholderText="Adicionar item (Enter)"
-                                                    Style="{StaticResource BareTextBox}" />
-                                            </Grid>
+                                                ItemTemplate="{StaticResource DraftChecklistGroupTemplate}"
+                                                ItemsSource="{x:Bind ViewModel.Composer.Draft.Checklists}" />
+                                            <Button
+                                                AutomationProperties.Name="Adicionar checklist"
+                                                Click="AddChecklist_Click"
+                                                Style="{StaticResource GhostButton}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <FontIcon FontSize="12" Glyph="&#xE710;" />
+                                                    <TextBlock Text="Adicionar checklist" />
+                                                </StackPanel>
+                                            </Button>
                                         </StackPanel>
 
                                         <Grid
