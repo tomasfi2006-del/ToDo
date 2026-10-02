@@ -49,6 +49,29 @@ public static class Subtasks
                 child.SetDone(true, now);
     }
 
+    /// <summary>
+    /// Whether a task has things to do inside it (subtasks, checklist items) and all are done. A task
+    /// with none is never "finished" this way.
+    /// </summary>
+    public static bool AllPartsDone(IEnumerable<TodoItem> items, TodoItem task)
+    {
+        var children = ChildrenOf(items, task).Where(c => !c.IsTrashed).ToList();
+        var ticks = task.Checklists.SelectMany(c => c.Items).ToList();
+        return children.Count + ticks.Count > 0 && children.All(c => c.IsDone) && ticks.All(t => t.IsDone);
+    }
+
+    /// <summary>
+    /// Completes <paramref name="task"/> if it is open and every subtask and checklist item in it is
+    /// done. Call it when a subtask is completed or a checklist changes.
+    /// </summary>
+    public static bool CompleteIfFinished(IEnumerable<TodoItem> items, TodoItem? task, DateTimeOffset now)
+    {
+        if (task is not { IsDone: false, IsTrashed: false } || !AllPartsDone(items, task))
+            return false;
+        SetDone(items, task, true, now);
+        return true;
+    }
+
     /// <summary>Sends a task and its subtasks to the trash. Returns every task that went.</summary>
     public static IReadOnlyList<TodoItem> Trash(IEnumerable<TodoItem> items, TodoItem item, DateTimeOffset now)
     {

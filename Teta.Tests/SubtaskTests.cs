@@ -140,6 +140,39 @@ public class SubtaskTests
     }
 
     [Fact]
+    public void A_task_is_finished_when_all_its_subtasks_and_checklist_items_are()
+    {
+        var (parent, a, b) = Family();
+        TodoItem[] all = [parent, a, b];
+        var list = new Checklist { Title = "Caixas" };
+        list.Items.Add(new ChecklistItem { Text = "Livros", IsDone = true });
+        list.Items.Add(new ChecklistItem { Text = "Loiça" });
+        parent.Checklists.Add(list);
+
+        a.SetDone(true, Now);
+        b.SetDone(true, Now);
+        Assert.False(Subtasks.CompleteIfFinished(all, parent, Now));       // an item is still open
+
+        list.Items[1].IsDone = true;
+        Assert.True(Subtasks.CompleteIfFinished(all, parent, Now));
+        Assert.True(parent.IsDone);
+        // Already done: nothing more to do. And a task with nothing inside is never finished this way.
+        Assert.False(Subtasks.CompleteIfFinished(all, parent, Now));
+        Assert.False(Subtasks.AllPartsDone([], new TodoItem()));
+    }
+
+    [Fact]
+    public void A_trashed_subtask_does_not_hold_the_parent_back()
+    {
+        var (parent, a, b) = Family();
+        TodoItem[] all = [parent, a, b];
+        b.MoveToTrash(Now);
+        a.SetDone(true, Now);
+
+        Assert.True(Subtasks.CompleteIfFinished(all, parent, Now));
+    }
+
+    [Fact]
     public void The_tag_bar_counts_the_subtasks_that_come_along()
     {
         var (parent, a, b) = Family();

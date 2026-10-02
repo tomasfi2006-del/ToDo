@@ -231,6 +231,11 @@ public sealed class TodoStore
             item.ProjectName = NameOf(item.ProjectId);
             Subtasks.FollowList(_items, item);
         }
+        // A task whose subtasks and checklist items are all done is done itself.
+        if (e.PropertyName == nameof(TodoItem.IsDone) && item.IsDone)
+            Subtasks.CompleteIfFinished(_items, Subtasks.ParentOf(_items, item), DateTimeOffset.Now);
+        else if (e.PropertyName == nameof(TodoItem.ChecklistSummary))
+            Subtasks.CompleteIfFinished(_items, item, DateTimeOffset.Now);
         ScheduleSave();
         ItemChanged?.Invoke(this, new ItemChangedEventArgs(item, e.PropertyName));
     }
