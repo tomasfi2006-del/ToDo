@@ -14,6 +14,25 @@ public sealed class StoreData
 
     /// <summary>Tags with a colour picked. Missing before round 4.</summary>
     public List<TagData>? Tags { get; set; }
+
+    /// <summary>Groups of lists. Missing until one is made.</summary>
+    public List<AreaData>? Areas { get; set; }
+
+    /// <summary>Headings inside lists. Missing until one is made.</summary>
+    public List<HeadingData>? Headings { get; set; }
+}
+
+public sealed class AreaData
+{
+    public Guid Id { get; set; }
+    public string? Name { get; set; }
+}
+
+public sealed class HeadingData
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public string? Title { get; set; }
 }
 
 public sealed class TagData
@@ -35,6 +54,9 @@ public sealed class ProjectData
 
     /// <summary>The icon picked for the list; missing for the default.</summary>
     public string? Icon { get; set; }
+
+    /// <summary>The area the list is in; missing when it has none.</summary>
+    public Guid? AreaId { get; set; }
 }
 
 public sealed class TodoData
@@ -67,6 +89,9 @@ public sealed class TodoData
     public double? Order { get; set; }
 
     public bool IsFavorite { get; set; }
+
+    /// <summary>The heading of its list it sits under; missing when none.</summary>
+    public Guid? HeadingId { get; set; }
 
     /// <summary>"Daily", "Weekly", "Monthly" or "Yearly"; missing when it doesn't repeat.</summary>
     public string? Repeat { get; set; }

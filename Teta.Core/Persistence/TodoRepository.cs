@@ -30,6 +30,12 @@ public sealed record LoadResult(LoadStatus Status, IReadOnlyList<TodoItem> Items
 
     /// <summary>The tags that have a colour picked.</summary>
     public IReadOnlyList<TagInfo> Tags { get; init; } = [];
+
+    /// <summary>The groups of lists.</summary>
+    public IReadOnlyList<Area> Areas { get; init; } = [];
+
+    /// <summary>The headings inside lists.</summary>
+    public IReadOnlyList<Heading> Headings { get; init; } = [];
 }
 
 public enum SaveResult { Saved, Skipped, Failed }
@@ -86,22 +92,31 @@ public sealed class TodoRepository
         if (data is null)
             return SetAside();
 
-        var projects = FromData(data.Projects ?? []);
+        var areas = FromData(data.Areas ?? []);
+        var projects = FromData(data.Projects ?? [], areas.Select(a => a.Id).ToHashSet());
         var tags = FromData(data.Tags ?? []);
+        var headings = FromData(data.Headings ?? [], projects.Select(p => p.Id).ToHashSet());
         var items = FromData(data.Items ?? [], projects.Select(p => p.Id).ToHashSet());
+        // A heading only holds tasks of its own list.
+        foreach (var item in items)
+            HeadingOps.Tidy(item, headings);
         Subtasks.Repair(items);
         TaskOrder.Repair(items);
         if (data.SchemaVersion > SchemaVersion)
         {
             IsReadOnly = true;
-            return new(LoadStatus.NewerVersion, items) { Projects = projects, Tags = tags };
+            return new(LoadStatus.NewerVersion, items) { Projects = projects, Tags = tags, Areas = areas, Headings = headings };
         }
-        return new(LoadStatus.Loaded, items) { Projects = projects, Tags = tags };
+        return new(LoadStatus.Loaded, items) { Projects = projects, Tags = tags, Areas = areas, Headings = headings };
     }
 
     /// <summary>Copies what to save. Call it on the thread that changes the items and lists.</summary>
-    public StoreData Snapshot(IEnumerable<TodoItem> items, IEnumerable<Project> projects, IEnumerable<TagInfo>? tags = null) => new()
+    public StoreData Snapshot(
+        IEnumerable<TodoItem> items, IEnumerable<Project> projects, IEnumerable<TagInfo>? tags = null,
+        IEnumerable<Area>? areas = null, IEnumerable<Heading>? headings = null) => new()
     {
+        Areas = areas?.Select(a => new AreaData { Id = a.Id, Name = a.Name }).ToList() is { Count: > 0 } areaList ? areaList : null,
+        Headings = headings?.Select(h => new HeadingData { Id = h.Id, ProjectId = h.ProjectId, Title = h.Title }).ToList() is { Count: > 0 } headingList ? headingList : null,
         Tags = tags?.Select(t => new TagData { Name = t.Name, Color = t.Color }).ToList() is { Count: > 0 } list ? list : null,
         SchemaVersion = SchemaVersion,
         Projects = projects.Select(p => new ProjectData
@@ -111,6 +126,7 @@ public sealed class TodoRepository
             CreatedAt = p.CreatedAt,
             Color = p.Color == Project.NoColor ? null : p.Color,
             Icon = p.Icon == ProjectIcons.Default ? null : p.Icon,
+            AreaId = p.AreaId,
         }).ToList(),
         Items = items.Select(ToData).ToList(),
     };
@@ -191,7 +207,29 @@ public sealed class TodoRepository
         }
     }
 
-    private static List<Project> FromData(List<ProjectData> data)
+    // Nameless areas go; a repeated id keeps the first.
+    private static List<Area> FromData(List<AreaData> data)
+    {
+        var ids = new HashSet<Guid>();
+        var areas = new List<Area>(data.Count);
+        foreach (var d in data)
+            if (d is not null && ListNames.Clean(d.Name ?? "") is { Length: > 0 } name)
+                areas.Add(new Area { Id = UniqueId(d.Id, ids), Name = name });
+        return areas;
+    }
+
+    // A heading of a list that isn't there goes; so does one without a title.
+    private static List<Heading> FromData(List<HeadingData> data, HashSet<Guid> projects)
+    {
+        var ids = new HashSet<Guid>();
+        var headings = new List<Heading>(data.Count);
+        foreach (var d in data)
+            if (d is not null && projects.Contains(d.ProjectId) && ListNames.Clean(d.Title ?? "") is { Length: > 0 } title)
+                headings.Add(new Heading { Id = UniqueId(d.Id, ids), ProjectId = d.ProjectId, Title = title });
+        return headings;
+    }
+
+    private static List<Project> FromData(List<ProjectData> data, HashSet<Guid> areas)
     {
         var ids = new HashSet<Guid>();
         var projects = new List<Project>(data.Count);
@@ -208,6 +246,7 @@ public sealed class TodoRepository
                 Name = name.Length > 0 ? name : "Sem nome",
                 Color = ProjectIcons.ClampColor(d.Color),
                 Icon = ProjectIcons.Clamp(d.Icon),
+                AreaId = d.AreaId is { } area && areas.Contains(area) ? area : null,
             });
         }
         return projects;
@@ -282,6 +321,7 @@ public sealed class TodoRepository
             IsTrashed = d.IsTrashed,
             TrashedAt = d.IsTrashed ? d.TrashedAt : null,
             ProjectId = project,
+            HeadingId = d.HeadingId,
             ParentId = d.ParentId,
             Order = d.Order is { } order && double.IsFinite(order) ? order : double.NaN,
         };
@@ -326,6 +366,7 @@ public sealed class TodoRepository
         IsTrashed = i.IsTrashed,
         TrashedAt = i.TrashedAt,
         ProjectId = i.ProjectId,
+        HeadingId = i.HeadingId,
         ParentId = i.ParentId,
         Order = i.Order,
         Checklists = i.Checklists.Count == 0 ? null : i.Checklists.Select(c => new ChecklistData

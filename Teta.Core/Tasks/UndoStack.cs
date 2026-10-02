@@ -6,17 +6,18 @@ namespace Teta.Tasks;
 public sealed record TaskSnapshot(
     TodoItem Item, WhenKind When, bool IsEvening, DateOnly? ScheduledDate, DateOnly? Deadline,
     bool IsDone, DateTimeOffset? CompletedAt, bool IsTrashed, DateTimeOffset? TrashedAt,
-    Guid? ProjectId, Guid? ParentId, double Order)
+    Guid? ProjectId, Guid? ParentId, double Order, Guid? HeadingId)
 {
     public static TaskSnapshot Of(TodoItem i) => new(
         i, i.When, i.IsEvening, i.ScheduledDate, i.Deadline, i.IsDone, i.CompletedAt, i.IsTrashed, i.TrashedAt,
-        i.ProjectId, i.ParentId, i.Order);
+        i.ProjectId, i.ParentId, i.Order, i.HeadingId);
 
     public void Restore()
     {
         Item.IsTrashed = IsTrashed;
         Item.TrashedAt = TrashedAt;
         Item.ProjectId = ProjectId;
+        Item.HeadingId = HeadingId;
         Item.ParentId = ParentId;
         Item.When = When;
         Item.IsEvening = IsEvening;

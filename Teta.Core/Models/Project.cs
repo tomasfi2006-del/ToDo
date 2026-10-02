@@ -25,6 +25,10 @@ public sealed partial class Project : ObservableObject
     [ObservableProperty]
     public partial string Icon { get; set; } = ProjectIcons.Default;
 
+    /// <summary>The area it is grouped under in the side menu, if any.</summary>
+    [ObservableProperty]
+    public partial Guid? AreaId { get; set; }
+
     public const int NoColor = -1;
 }
 

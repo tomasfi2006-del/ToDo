@@ -37,6 +37,8 @@
         <DataTemplate x:Key="HeaderTemplate" x:DataType="vm:GroupHeader">
             <Grid
                 Margin="10,20,10,4"
+                ContextRequested="HeadingHeader_ContextRequested"
+                Background="Transparent"
                 Padding="0,0,0,6"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                 BorderThickness="0,0,0,1"
@@ -788,6 +790,11 @@
                                 <MenuFlyoutItem Click="RenameCurrentList_Click" Text="Mudar o nome">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8AC;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="NewHeading_Click" Text="Novo cabeçalho">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE710;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem Click="CompleteCurrentList_Click" Text="Concluir todas as tarefas">

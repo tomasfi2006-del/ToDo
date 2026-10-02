@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject
     [
         nameof(TodoItem.When), nameof(TodoItem.ScheduledDate), nameof(TodoItem.IsEvening),
         nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ParentId), nameof(TodoItem.Order),
-        nameof(TodoItem.ProjectId), nameof(TodoItem.Deadline),
+        nameof(TodoItem.ProjectId), nameof(TodoItem.Deadline), nameof(TodoItem.HeadingId),
     ];
 
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(150);
@@ -67,6 +67,10 @@ public sealed partial class MainViewModel : ObservableObject
         };
         Store.ItemsRemoved += (_, _) => Refresh(reset: false);
         Store.Repeated += (_, next) => ShowRepeatedNotice(next);
+        // A heading made, renamed or deleted changes the sections of its list.
+        Store.Headings.CollectionChanged += (_, _) => { Refresh(reset: true); Editor.RefreshHeadings(); };
+        Store.HeadingsChanged += (_, _) => { Refresh(reset: true); Editor.RefreshHeadings(); };
+        Editor.Headings = Store.Headings;
         Store.SaveStateChanged += (_, _) => DescribeStatus();
         Store.Projects.CollectionChanged += OnProjectsChanged;
         // Chips are drawn with the tags' colours and names: draw the rows again.
@@ -495,6 +499,15 @@ public sealed partial class MainViewModel : ObservableObject
     // The tasks and their subtasks, each once: what a change to them can touch.
     private IReadOnlyList<TodoItem> Family(IEnumerable<TodoItem> items) =>
         items.SelectMany(i => Subtasks.WithChildren(Store.Items, i)).Distinct().ToList();
+
+    /// <summary>Puts tasks under a heading of their list (null: under none), with an undo.</summary>
+    public void AssignHeading(IReadOnlyList<TodoItem> tasks, Heading? heading)
+    {
+        var entry = _undo.Remember("Cabeçalho mudado.", tasks);
+        var moved = HeadingOps.Assign(tasks, heading);
+        if (moved.Count == 0)
+            _undo.Undo(entry);
+    }
 
     /// <summary>"Duplicar": the task again (with its subtasks), right after it.</summary>
     public void Duplicate(TodoItem item)
@@ -984,7 +997,7 @@ public sealed partial class MainViewModel : ObservableObject
             // how many rows picking it leaves.
             ShowTags(View == ViewKind.Trash ? [] : TaskViews.TagCounts(shown));
             Func<TodoItem, bool>? keep = _activeTag is { } tag ? i => TagText.Has(i.Tags, tag) : null;
-            (sections, nested) = Subtasks.Arrange(shown, View, today, keep);
+            (sections, nested) = Subtasks.Arrange(shown, View, today, keep, View == ViewKind.Project ? HeadingOps.Of(Store.Headings, CurrentProject?.Id) : null);
         }
         foreach (var item in Store.Items)
             item.IsNested = nested.Contains(item);
@@ -995,7 +1008,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (section.Title is { } title)
             {
-                var header = Header(section.Key, title, section.IsEvening);
+                var header = Header(section.Key, title, section.IsEvening, TaskViews.HeadingOf(section));
                 header.Count = section.Items.Count.ToString(CultureInfo.CurrentCulture);
                 rows.Add(header);
             }
@@ -1007,7 +1020,8 @@ public sealed partial class MainViewModel : ObservableObject
             Rows.ReplaceAll(rows);
         else
             Rows.Sync(rows);
-        IsEmpty = count == 0;
+        // A list with only headings still shows them, so tasks can be dropped on them.
+        IsEmpty = count == 0 && !rows.Any(r => r is GroupHeader { HeadingId: not null });
         Describe(today, count);
     }
 
@@ -1048,10 +1062,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static bool SameTag(string a, string b) => TextFold.Fold(a) == TextFold.Fold(b);
 
-    private GroupHeader Header(string key, string title, bool isEvening)
+    private GroupHeader Header(string key, string title, bool isEvening, Guid? headingId = null)
     {
         if (!_headers.TryGetValue(key, out var header) || header.Title != title)
-            _headers[key] = header = new GroupHeader(title, isEvening, isOverdue: key == "overdue");
+            _headers[key] = header = new GroupHeader(title, isEvening, isOverdue: key == "overdue", headingId);
         return header;
     }
 

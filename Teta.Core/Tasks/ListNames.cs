@@ -20,7 +20,11 @@ public static class ListNames
     /// there are. Two names clash when they differ only in case or accents ("Casa" and "casá");
     /// <paramref name="self"/>, the list being renamed, doesn't clash with itself.
     /// </summary>
-    public static ListNameProblem Check(string name, IEnumerable<Project> lists, Project? self = null)
+    public static ListNameProblem Check(string name, IEnumerable<Project> lists, Project? self = null) =>
+        Check(name, lists.Where(p => p != self).Select(p => p.Name));
+
+    /// <summary>The same rules for any name that must differ from <paramref name="others"/> (areas, headings).</summary>
+    public static ListNameProblem Check(string name, IEnumerable<string> others)
     {
         var clean = Clean(name);
         if (clean.Length == 0)
@@ -28,7 +32,7 @@ public static class ListNames
         if (clean.Length > MaxLength)
             return ListNameProblem.TooLong;
         var key = TextFold.Fold(clean);
-        return lists.Any(p => p != self && TextFold.Fold(Clean(p.Name)) == key) ? ListNameProblem.Taken : ListNameProblem.None;
+        return others.Any(other => TextFold.Fold(Clean(other)) == key) ? ListNameProblem.Taken : ListNameProblem.None;
     }
 
     public static string Describe(ListNameProblem problem) => problem switch

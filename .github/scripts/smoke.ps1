@@ -252,6 +252,21 @@ function Invoke-MenuItem([System.Diagnostics.Process] $p, [string] $name) {
     Invoke-Element $p $item
 }
 
+# A menu entry that opens a submenu: expands it, so its own entries can be found.
+function Open-SubMenu([System.Diagnostics.Process] $p, [string] $name) {
+    $item = Find-Named $p $Types::MenuItem $name
+    if (-not $item) {
+        $condition = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $Types::MenuItem),
+            [System.Windows.Automation.PropertyCondition]::new($UIA::NameProperty, $name))
+        $item = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    if (-not $item) { Fail $p "No menu item '$name'." }
+    try { $item.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() }
+    catch { Invoke-Element $p $item }
+    Start-Sleep -Milliseconds 600
+}
+
 # Makes a list through "Nova lista" and its dialog.
 function New-List([System.Diagnostics.Process] $p, [string] $name) {
     $newList = Find-Nav $p 'Nova lista'
@@ -694,6 +709,34 @@ Select-Item (Find-Nav $app 'Próximos')
 if (Find-Row $app 'Regar plantas') { Fail $app 'Reopening the task did not take the next one back.' }
 Assert-Running $app 'while repeating a task'
 
+# 10g1. Areas and headings: the list "Trabalho" goes into a new area "Casa", gets a heading "Antes",
+# and "Viagem" goes under it from the details pane.
+Select-Item (Find-Nav $app 'Trabalho')
+Invoke-Button $app 'Ações da lista'
+Open-SubMenu $app 'Mover para área'
+Invoke-MenuItem $app 'Nova área…'
+$areaName = Find-Named $app $Types::Edit 'Nome da área'
+if (-not $areaName) { Fail $app 'The "Nova área" dialog did not open.' }
+Set-Value $areaName 'Casa'
+Invoke-Button $app 'Criar'
+if (-not (Find-Nav $app 'Trabalho')) { Fail $app 'The list left the menu when it moved to an area.' }
+Select-Item (Find-Nav $app 'Trabalho')
+Invoke-Button $app 'Ações da lista'
+Invoke-MenuItem $app 'Novo cabeçalho'
+$headingName = Find-Named $app $Types::Edit 'Título do cabeçalho'
+if (-not $headingName) { Fail $app 'The "Novo cabeçalho" dialog did not open.' }
+Set-Value $headingName 'Antes'
+Invoke-Button $app 'Criar'
+Save-Screenshot '15n3-heading'
+Show-State $app 'list with a heading'
+if (-not (Find-All $app $Types::ListItem | Where-Object { $_.Current.Name -eq 'Antes' })) { Fail $app 'The list does not show its heading "Antes".' }
+Select-Item (Find-Row $app 'Viagem')
+Open-DropDown $app 'Cabeçalho'
+Invoke-MenuItem $app 'Antes'
+Save-Screenshot '15n4-under-heading'
+Invoke-Button $app 'Fechar'
+Assert-Running $app 'while working with areas and headings'
+
 # 10g2. The Logbook says how much got done: tasks were completed today, so the line says so.
 Select-Item (Find-Nav $app 'Registo')
 Save-Screenshot '15n1-logbook-stats'
@@ -778,6 +821,17 @@ if (-not $beach -or $beach.Tags -ne '#grupo' -or -not $beach.IsDone) {
 }
 if (($items | Where-Object Title -eq 'Lavar loica').Tags -ne '#lar') {
     Write-Host '::error::Renaming #casa to #lar did not reach the tasks.'
+    exit 1
+}
+$area = @(($json | ConvertFrom-Json).Areas) | Where-Object Name -eq 'Casa' | Select-Object -First 1
+$workList = @(($json | ConvertFrom-Json).Projects) | Where-Object Name -eq 'Trabalho' | Select-Object -First 1
+if (-not $area -or $workList.AreaId -ne $area.Id) {
+    Write-Host '::error::The list "Trabalho" was not saved in the area "Casa".'
+    exit 1
+}
+$heading = @(($json | ConvertFrom-Json).Headings) | Where-Object Title -eq 'Antes' | Select-Object -First 1
+if (-not $heading -or $heading.ProjectId -ne $workList.Id -or ($items | Where-Object Title -eq 'Viagem').HeadingId -ne $heading.Id) {
+    Write-Host '::error::The heading "Antes", or "Viagem" under it, was not saved.'
     exit 1
 }
 $settingsFile = Join-Path $dataDir 'settings.json'

@@ -68,8 +68,8 @@ public static class TaskViews
         TaskOrder.Sort(items.Where(i => Shows(view, i, today, project, logbookDay)));
 
     /// <summary>The sections of <paramref name="view"/>, as <see cref="Group"/> makes them.</summary>
-    public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null, DateOnly? logbookDay = null) =>
-        Group(InView(items, view, today, project, logbookDay), view, today);
+    public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null, DateOnly? logbookDay = null, IReadOnlyList<Heading>? headings = null) =>
+        Group(InView(items, view, today, project, logbookDay), view, today, headings);
 
     /// <summary>
     /// Puts the tasks of <paramref name="view"/> (see <see cref="InView"/>) in sections. Lists keep
@@ -77,7 +77,7 @@ public static class TaskViews
     /// list of the user's own puts scheduled and Someday tasks after the rest. The Logbook groups by
     /// the day tasks were completed and the Trash lists the latest first. Empty sections are left out.
     /// </summary>
-    public static IReadOnlyList<TaskSection> Group(IReadOnlyList<TodoItem> shown, ViewKind view, DateOnly today)
+    public static IReadOnlyList<TaskSection> Group(IReadOnlyList<TodoItem> shown, ViewKind view, DateOnly today, IReadOnlyList<Heading>? headings = null)
     {
         switch (view)
         {
@@ -99,10 +99,18 @@ public static class TaskViews
                     .ToList();
 
             case ViewKind.Project:
-                return NonEmpty(
-                    new("now", null, false, shown.Where(i => ViewOf(i, today) is not (ViewKind.Upcoming or ViewKind.Someday)).ToList()),
-                    new("scheduled", "Agendadas", false, shown.Where(i => ViewOf(i, today) == ViewKind.Upcoming).OrderBy(i => i.ScheduledDate).ToList()),
-                    new("someday", "Algum dia", false, shown.Where(i => ViewOf(i, today) == ViewKind.Someday).ToList()));
+            {
+                // Tasks under a heading go in its section, whatever their day; the rest are as before.
+                var known = headings ?? [];
+                var loose = shown.Where(i => i.HeadingId is not { } id || known.All(h => h.Id != id)).ToList();
+                var sections = NonEmpty(new TaskSection("now", null, false, loose.Where(i => ViewOf(i, today) is not (ViewKind.Upcoming or ViewKind.Someday)).ToList())).ToList();
+                // A heading stays even with nothing under it, so tasks can be dropped on it.
+                sections.AddRange(known.Select(h => new TaskSection($"{HeadingKeyPrefix}{h.Id}", h.Title, false, shown.Where(i => i.HeadingId == h.Id).ToList())));
+                sections.AddRange(NonEmpty(
+                    new TaskSection("scheduled", "Agendadas", false, loose.Where(i => ViewOf(i, today) == ViewKind.Upcoming).OrderBy(i => i.ScheduledDate).ToList()),
+                    new TaskSection("someday", "Algum dia", false, loose.Where(i => ViewOf(i, today) == ViewKind.Someday).ToList())));
+                return sections;
+            }
 
             case ViewKind.Logbook:
                 return shown
@@ -122,6 +130,13 @@ public static class TaskViews
                 return NonEmpty(new TaskSection("all", null, false, shown));
         }
     }
+
+    /// <summary>A section of a list that is a heading has a key made of this and the heading's id.</summary>
+    public const string HeadingKeyPrefix = "h:";
+
+    /// <summary>The heading a section's key names, if it is a heading's.</summary>
+    public static Guid? HeadingOf(TaskSection section) =>
+        section.Key.StartsWith(HeadingKeyPrefix, StringComparison.Ordinal) && Guid.TryParse(section.Key[HeadingKeyPrefix.Length..], out var id) ? id : null;
 
     /// <summary>Open tasks in the Inbox, in Today, and Favorites, for the badges.</summary>
     public static (int Inbox, int Today, int Favorites) Counts(IEnumerable<TodoItem> items, DateOnly today)

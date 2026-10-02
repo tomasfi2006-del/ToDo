@@ -183,7 +183,9 @@ public sealed partial class MainPage : Page
             return;
         var container = args.ItemContainer;
         var isTask = args.Item is TodoItem;
-        container.IsHitTestVisible = isTask;
+        // A heading takes the mouse (its right-click menu, tasks dropped on it), and so does the
+        // "Em atraso" heading with its button.
+        container.IsHitTestVisible = isTask || args.Item is GroupHeader { IsOverdue: true } or GroupHeader { HeadingId: not null };
         container.IsTabStop = isTask;
         AutomationProperties.SetName(container, args.Item switch
         {

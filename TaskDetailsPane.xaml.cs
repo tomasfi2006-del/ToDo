@@ -105,6 +105,29 @@ public sealed partial class TaskDetailsPane : UserControl
     private void ListMenu_Opening(object sender, object e) =>
         ListMenu.Fill((MenuFlyout)sender, ViewModel.Store.Projects, Item?.ProjectId, ViewModel.Editor.ChooseProject, CreateList);
 
+    // The "Cabeçalho" button of the details pane builds its menu from the headings of the task's list.
+    private void HeadingMenu_Opening(object sender, object e)
+    {
+        if (ViewModel.Editor.Item is not { } item || sender is not MenuFlyout menu)
+            return;
+        menu.Items.Clear();
+
+        MenuFlyoutItem Choice(string text, Heading? heading)
+        {
+            var choice = new MenuFlyoutItem
+            {
+                Text = text,
+                Icon = new FontIcon { Glyph = heading?.Id == item.HeadingId ? "" : "" },
+            };
+            choice.Click += (_, _) => ViewModel.AssignHeading([item], heading);
+            return choice;
+        }
+
+        menu.Items.Add(Choice("Sem cabeçalho", null));
+        foreach (var heading in HeadingOps.Of(ViewModel.Store.Headings, item.ProjectId))
+            menu.Items.Add(Choice(heading.Title, heading));
+    }
+
     private void ClearReminder_Click(object sender, RoutedEventArgs e)
     {
         if (Item is { } item)

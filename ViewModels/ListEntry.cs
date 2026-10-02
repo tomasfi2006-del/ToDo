@@ -24,6 +24,9 @@ public sealed partial class ListEntry : ObservableObject
 
     public int Color => Project.Color;
 
+    /// <summary>The area the list is grouped under, if any.</summary>
+    public Guid? AreaId => Project.AreaId;
+
     /// <summary>"2/5", or nothing for an empty list.</summary>
     [ObservableProperty]
     public partial string Progress { get; set; }
@@ -59,6 +62,8 @@ public sealed partial class ListEntry : ObservableObject
             OnPropertyChanged(nameof(Icon));
         else if (e.PropertyName == nameof(Project.Color))
             OnPropertyChanged(nameof(Color));
+        else if (e.PropertyName == nameof(Project.AreaId))
+            OnPropertyChanged(nameof(AreaId));
     }
 }
 

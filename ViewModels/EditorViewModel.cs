@@ -21,7 +21,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     /// <summary>The task in the pane, or null when the pane is closed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder), nameof(ReminderLabel), nameof(WhenLabel), nameof(DeadlineLabel), nameof(RepeatLabel), nameof(TagsLabel), nameof(HasTags))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTrashed), nameof(IsFavorite), nameof(HasDeadline), nameof(DeadlineValue), nameof(DeadlineMinDate), nameof(DateValue), nameof(ReminderDate), nameof(ReminderTime), nameof(HasReminder), nameof(ReminderLabel), nameof(WhenLabel), nameof(DeadlineLabel), nameof(RepeatLabel), nameof(TagsLabel), nameof(HasTags), nameof(HasHeadings), nameof(HeadingLabel))]
     public partial TodoItem? Item { get; set; }
 
     public bool IsOpen => Item is not null;
@@ -42,6 +42,21 @@ public sealed partial class EditorViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDateChoice), nameof(WhenLabel), nameof(WhenGlyph))]
     public partial WhenChoice When { get; set; }
+
+    /// <summary>The headings there are, to tell which ones the task could be under. Set by the page's view model.</summary>
+    public IReadOnlyList<Heading> Headings { get; set; } = [];
+
+    /// <summary>The task is in a list that has headings, so it can be put under one.</summary>
+    public bool HasHeadings => Item is { IsSubtask: false, ProjectId: { } project } && Headings.Any(h => h.ProjectId == project);
+
+    /// <summary>The "Cabeçalho" button: the heading the task is under, or "Cabeçalho".</summary>
+    public string HeadingLabel => Item?.HeadingId is { } id && Headings.FirstOrDefault(h => h.Id == id) is { } heading ? heading.Title : "Cabeçalho";
+
+    public void RefreshHeadings()
+    {
+        OnPropertyChanged(nameof(HasHeadings));
+        OnPropertyChanged(nameof(HeadingLabel));
+    }
 
     /// <summary>The "Quando" button: "Hoje", "Amanhã", the day picked…</summary>
     public string WhenLabel => WhenDisplay.Label(When, DateConvert.ToDay(DateValue));
@@ -182,6 +197,9 @@ public sealed partial class EditorViewModel : ObservableObject
                 break;
             case nameof(TodoItem.Repeat):
                 OnPropertyChanged(nameof(RepeatLabel));
+                break;
+            case nameof(TodoItem.HeadingId) or nameof(TodoItem.ProjectId):
+                RefreshHeadings();
                 break;
             case nameof(TodoItem.Tags):
                 OnPropertyChanged(nameof(TagsLabel));

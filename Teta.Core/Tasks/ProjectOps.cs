@@ -39,13 +39,14 @@ public static class ProjectOps
     /// or not, to the Trash. They leave the list on the way, so restoring one brings it back
     /// without a list. Returns how many tasks went to the Trash.
     /// </summary>
-    public static int Delete(Project project, ICollection<Project> lists, IEnumerable<TodoItem> items, DateTimeOffset now)
+    public static int Delete(Project project, ICollection<Project> lists, IEnumerable<TodoItem> items, DateTimeOffset now, ICollection<Heading>? headings = null)
     {
         var trashed = 0;
         foreach (var item in items)
         {
             if (item.ProjectId != project.Id)
                 continue;
+            item.HeadingId = null;
             item.ProjectId = null;
             if (!item.IsTrashed)
             {
@@ -53,6 +54,9 @@ public static class ProjectOps
                 trashed++;
             }
         }
+        if (headings is not null)
+            foreach (var heading in headings.Where(h => h.ProjectId == project.Id).ToList())
+                headings.Remove(heading);
         lists.Remove(project);
         return trashed;
     }

@@ -397,6 +397,24 @@
                         </DropDownButton.Flyout>
                     </DropDownButton>
 
+                    <!-- Cabeçalho: only for a task of a list that has headings. -->
+                    <DropDownButton
+                        AutomationProperties.Name="Cabeçalho"
+                        Style="{StaticResource SubtlePillDropDownButton}"
+                        Visibility="{x:Bind local:Ui.Visible(ViewModel.Editor.HasHeadings), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8C8;" />
+                            <TextBlock
+                                MaxWidth="140"
+                                FontSize="12"
+                                Text="{x:Bind ViewModel.Editor.HeadingLabel, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Opening="HeadingMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
                     <!-- Repetir: completing a repeating task makes the next one; a subtask follows its parent. -->
                     <DropDownButton
                         AutomationProperties.Name="Repetir"

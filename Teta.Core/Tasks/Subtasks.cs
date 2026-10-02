@@ -163,7 +163,7 @@ public static class Subtasks
     /// tasks sit under their parent.
     /// </summary>
     public static (IReadOnlyList<TaskSection> Sections, HashSet<TodoItem> Nested) Arrange(
-        IReadOnlyList<TodoItem> gathered, ViewKind view, DateOnly today, Func<TodoItem, bool>? keep = null)
+        IReadOnlyList<TodoItem> gathered, ViewKind view, DateOnly today, Func<TodoItem, bool>? keep = null, IReadOnlyList<Heading>? headings = null)
     {
         var list = keep is null ? gathered.ToList() : gathered.Where(keep).ToList();
         var ids = list.Select(i => i.Id).ToHashSet();
@@ -173,7 +173,7 @@ public static class Subtasks
         // Subtasks keep the order they were in (creation order).
         var order = list.Select((item, index) => (item, index)).ToDictionary(p => p.item, p => p.index);
 
-        var sections = TaskViews.Group(roots, view, today)
+        var sections = TaskViews.Group(roots, view, today, headings)
             .Select(s => s with
             {
                 Items = s.Items.SelectMany(i => under[i.Id].OrderBy(c => order[c]).Prepend(i)).ToList(),

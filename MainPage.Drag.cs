@@ -37,8 +37,21 @@ public sealed partial class MainPage
         HighlightDropTarget(null);
     }
 
+    // The heading of a list that the tasks being dragged are over, if any.
+    private Heading? HeadingUnder(Point point) =>
+        _dragged.Count > 0 && RowAt(point) is (GroupHeader { HeadingId: { } id }, _)
+            ? ViewModel.Store.Headings.FirstOrDefault(h => h.Id == id)
+            : null;
+
     private void TaskList_DragOver(object sender, DragEventArgs e)
     {
+        if (HeadingUnder(e.GetPosition(TaskList)) is { } heading)
+        {
+            e.AcceptedOperation = DataPackageOperation.Move;
+            e.DragUIOverride.Caption = $"Pôr sob «{heading.Title}»";
+            e.DragUIOverride.IsGlyphVisible = false;
+            return;
+        }
         var (kind, target) = DropAt(e.GetPosition(TaskList));
         if (kind == DropKind.None || target is null)
         {
@@ -52,6 +65,11 @@ public sealed partial class MainPage
 
     private void TaskList_Drop(object sender, DragEventArgs e)
     {
+        if (HeadingUnder(e.GetPosition(TaskList)) is { } heading)
+        {
+            ViewModel.AssignHeading(_dragged, heading);
+            return;
+        }
         var (kind, target) = DropAt(e.GetPosition(TaskList));
         var dragged = _dragged;
         if (target is null || dragged.Count == 0)

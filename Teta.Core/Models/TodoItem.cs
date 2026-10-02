@@ -115,6 +115,10 @@ public partial class TodoItem : ObservableObject
 
     public bool IsSubtask => ParentId is not null;
 
+    /// <summary>The heading of its list it sits under (see <see cref="Heading"/>), if any.</summary>
+    [ObservableProperty]
+    public partial Guid? HeadingId { get; set; }
+
     /// <summary>Its place in the lists, set by dragging: lower comes first. New tasks go last.</summary>
     [ObservableProperty]
     public partial double Order { get; set; }
