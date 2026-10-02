@@ -8,9 +8,45 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-                <!-- Other merged dictionaries here -->
             </ResourceDictionary.MergedDictionaries>
-            <!-- Other app resources here -->
+
+            <!-- The lists' colours, per theme: brighter on dark so they keep their contrast,
+                 and the system's own colours in high contrast. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TetaInboxBrush" Color="#2C72DC" />
+                    <SolidColorBrush x:Key="TetaTodayBrush" Color="#E09B13" />
+                    <SolidColorBrush x:Key="TetaUpcomingBrush" Color="#E0433E" />
+                    <SolidColorBrush x:Key="TetaAnytimeBrush" Color="#1DB3A4" />
+                    <SolidColorBrush x:Key="TetaSomedayBrush" Color="#A97545" />
+                    <SolidColorBrush x:Key="TetaLogbookBrush" Color="#3FA557" />
+                    <SolidColorBrush x:Key="TetaEveningBrush" Color="#4B5FD6" />
+                    <SolidColorBrush x:Key="TetaTodayBadgeBackgroundBrush" Color="#F7E6A7" />
+                    <SolidColorBrush x:Key="TetaTodayBadgeForegroundBrush" Color="#7A5200" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="TetaInboxBrush" Color="#5B9BFF" />
+                    <SolidColorBrush x:Key="TetaTodayBrush" Color="#F2C04B" />
+                    <SolidColorBrush x:Key="TetaUpcomingBrush" Color="#FF6F69" />
+                    <SolidColorBrush x:Key="TetaAnytimeBrush" Color="#36CFBF" />
+                    <SolidColorBrush x:Key="TetaSomedayBrush" Color="#CD9A69" />
+                    <SolidColorBrush x:Key="TetaLogbookBrush" Color="#5FCB7A" />
+                    <SolidColorBrush x:Key="TetaEveningBrush" Color="#8E9CFF" />
+                    <SolidColorBrush x:Key="TetaTodayBadgeBackgroundBrush" Color="#4D3D12" />
+                    <SolidColorBrush x:Key="TetaTodayBadgeForegroundBrush" Color="#F7D774" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="TetaInboxBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaTodayBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaUpcomingBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaAnytimeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaSomedayBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaLogbookBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaEveningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TetaTodayBadgeBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="TetaTodayBadgeForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

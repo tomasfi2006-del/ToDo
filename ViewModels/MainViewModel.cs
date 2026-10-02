@@ -7,21 +7,12 @@ using Teta.Models;
 using Teta.Persistence;
 using Teta.Services;
 using Teta.Tasks;
-using Windows.UI;
 
 namespace Teta.ViewModels;
 
 /// <summary>State behind the main page: the current list, its rows, and the task composer.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    public static readonly Color Blue = Rgb(0x2C72DC);
-    public static readonly Color Yellow = Rgb(0xE09B13);
-    public static readonly Color Red = Rgb(0xE0433E);
-    public static readonly Color Teal = Rgb(0x1DB3A4);
-    public static readonly Color Brown = Rgb(0xA97545);
-    public static readonly Color Green = Rgb(0x3FA557);
-    public static readonly Color Gray = Rgb(0x8A909A);
-
     private readonly Dictionary<string, GroupHeader> _headers = [];
     private readonly DispatcherQueue _dispatcher;
     private bool _refreshQueued;
@@ -56,9 +47,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Glyph { get; set; }
-
-    [ObservableProperty]
-    public partial Color Color { get; set; }
 
     [ObservableProperty]
     public partial string Subtitle { get; set; }
@@ -248,15 +236,16 @@ public sealed partial class MainViewModel : ObservableObject
     private void Describe(DateOnly today, int count)
     {
         Title = ViewTitle(View);
-        (Glyph, Color) = View switch
+        // The colour comes from the page's visual state for the list (theme-aware).
+        Glyph = View switch
         {
-            ViewKind.Inbox => ("", Blue),
-            ViewKind.Today => ("", Yellow),
-            ViewKind.Upcoming => ("", Red),
-            ViewKind.Anytime => ("", Teal),
-            ViewKind.Someday => ("", Brown),
-            ViewKind.Logbook => ("", Green),
-            _ => ("", Gray),
+            ViewKind.Inbox => "\uE715",
+            ViewKind.Today => "\uE735",
+            ViewKind.Upcoming => "\uE787",
+            ViewKind.Anytime => "\uE81E",
+            ViewKind.Someday => "\uE7B8",
+            ViewKind.Logbook => "\uE82D",
+            _ => "\uE74D",
         };
 
         var tally = count switch { 0 => "", 1 => "1 tarefa", _ => $"{count} tarefas" };
@@ -295,7 +284,4 @@ public sealed partial class MainViewModel : ObservableObject
         StatusSeverity = severity;
         IsStatusOpen = status.Length > 0;
     }
-
-    private static Color Rgb(uint rgb) =>
-        Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 }

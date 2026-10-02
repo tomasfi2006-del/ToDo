@@ -2,6 +2,14 @@
 
 Uma app de tarefas para Windows, ao estilo do Things, feita em **WinUI 3** (Windows App SDK) e **.NET 10**.
 
+As funcionalidades estão a ser reconstruídas de raiz, por rondas. A **ronda 1** é a criação de tarefas:
+
+- **Criar** com o botão **Nova tarefa** ou `Ctrl+N`: título, notas, "Quando" (Entrada, Hoje, Esta noite, Amanhã, um dia à escolha, A qualquer altura, Algum dia), prazo, etiquetas e checklist.
+- **Ver** cada tarefa na sua lista. As tarefas agendadas passam sozinhas para **Hoje** quando chega o dia.
+- **Guardar** automaticamente em `teta.json`.
+
+Concluir, editar, apagar, listas próprias, pesquisa e registo vêm nas próximas rondas. Por agora os controlos dessas funcionalidades aparecem desativados.
+
 ## Requisitos
 
 - Windows 10 1809 (build 17763) ou mais recente.
@@ -16,13 +24,47 @@ dotnet run --project Teta.csproj
 
 No Visual Studio, abre `Teta.csproj` e usa o perfil **Teta (Package)**. O perfil **Teta (Unpackaged)** corre sem instalar o pacote MSIX.
 
-Para medir o arranque, usa uma build Release (`-c Release`). Em Debug o JIT torna tudo mais lento.
+Para medir o arranque, usa uma build Release. Em Debug o JIT torna tudo mais lento.
+
+> **Release num clone novo.** Em Release o projeto liga `PublishTrimmed`, que exige uma app self-contained. Essa definição vem dos perfis `Properties/PublishProfiles/*.pubxml`, que o `.gitignore` deixa fora do repositório. Sem eles, `dotnet build -c Release` falha com NETSDK1102; usa `-p:SelfContained=true`, como faz o CI.
+
+## Teclado
+
+| Tecla | No criador de tarefas |
+|---|---|
+| `Ctrl+N` | Abre o criador (ou volta ao título) |
+| `Enter` no título ou nas etiquetas | Cria a tarefa e deixa o criador aberto para a seguinte |
+| `Ctrl+Enter` | Cria a tarefa e fecha |
+| `Esc` | Fecha; o rascunho fica guardado até criares ou descartares |
+| `Enter` num item da checklist | Vai para a linha de adicionar outro item |
+
+## Estrutura
+
+| Pasta | O quê |
+|---|---|
+| `Teta.Core/` | Tudo o que não depende do WinUI: modelos (`TodoItem`, `PtDates`, `TagText`), o rascunho do criador (`TaskDraft`), que tarefas cada lista mostra (`TaskViews`), as linhas da lista (`RowCollection`) e o ficheiro de dados (`TodoRepository`). Compila e é testado em qualquer sistema. |
+| `Teta.Tests/` | Testes xUnit do núcleo. |
+| `Services/TodoStore.cs` | Tem as tarefas em memória: lê o ficheiro em background no arranque e grava com debounce, fora da thread de UI. |
+| `ViewModels/` | Estado da página (`MainViewModel`) e do criador (`ComposerViewModel`). |
+| `MainPage.xaml`, `MainWindow.xaml`, `App.xaml` | Interface. As cores das listas para claro, escuro e alto contraste estão em `App.xaml`. |
+
+```powershell
+dotnet test Teta.Tests
+```
+
+## Dados
+
+- Instalada (MSIX): na pasta de dados da app, `ApplicationData.LocalFolder`.
+- Sem pacote: `%LOCALAPPDATA%\Teta`.
+
+O ficheiro é `teta.json`. A escrita é atómica: primeiro vai para um `.tmp` e depois troca. Se o ficheiro estiver danificado, é copiado para `teta.corrupt-<data>.json` antes de se começar de novo. Se não puder ser lido, ou tiver sido escrito por uma versão mais recente, a app não grava por cima. Uma exceção não tratada fica registada em `crash.log`, na mesma pasta.
 
 ## Integração contínua
 
 A cada push, `.github/workflows/ci.yml`:
 
-1. compila a app como o Visual Studio a compila (empacotada);
-2. compila uma cópia sem pacote e corre um teste de fumo (`.github/scripts/smoke.ps1`): abre a app, cria uma tarefa com o teclado, reinicia e confirma que a tarefa foi guardada. As capturas de ecrã ficam no artefacto `screenshots` da execução.
+1. corre os testes do núcleo em Linux;
+2. compila a app em Windows como o Visual Studio a compila (empacotada);
+3. compila uma cópia sem pacote e corre um teste de fumo (`.github/scripts/smoke.ps1`): abre a app, cria uma tarefa com o teclado, reinicia e confirma que a tarefa foi guardada. As capturas de ecrã ficam no artefacto `screenshots` da execução.
 
 As versões dos pacotes NuGet estão fixas em `Teta.csproj`. Atualiza-as de propósito, não por acaso.

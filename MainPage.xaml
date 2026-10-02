@@ -150,7 +150,7 @@
                         x:Load="{x:Bind IsEvening}"
                         VerticalAlignment="Center"
                         FontSize="14"
-                        Foreground="#4B5FD6"
+                        Foreground="{ThemeResource TetaEveningBrush}"
                         Glyph="&#xE708;" />
                     <TextBlock
                         VerticalAlignment="Center"
@@ -288,17 +288,57 @@
 
     <NavigationView
         x:Name="Nav"
+        ExpandedModeThresholdWidth="900"
         IsBackButtonVisible="Collapsed"
-        IsPaneToggleButtonVisible="False"
         IsSettingsVisible="False"
         IsTitleBarAutoPaddingEnabled="False"
         OpenPaneLength="240"
-        PaneDisplayMode="Left"
+        PaneDisplayMode="Auto"
         SelectionChanged="Nav_SelectionChanged">
+        <!-- The header icon takes the list's colour; as theme resources, it follows theme changes. -->
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="ViewStates">
+                <VisualState x:Name="Inbox">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TetaInboxBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Today">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TetaTodayBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Upcoming">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TetaUpcomingBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Anytime">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TetaAnytimeBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Someday">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TetaSomedayBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Logbook">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TetaLogbookBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Trash">
+                    <VisualState.Setters>
+                        <Setter Target="HeaderIcon.Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <NavigationView.MenuItems>
             <NavigationViewItem Content="Entrada" Tag="Inbox">
                 <NavigationViewItem.Icon>
-                    <FontIcon Foreground="#2C72DC" Glyph="&#xE715;" />
+                    <FontIcon Foreground="{ThemeResource TetaInboxBrush}" Glyph="&#xE715;" />
                 </NavigationViewItem.Icon>
                 <NavigationViewItem.InfoBadge>
                     <InfoBadge
@@ -310,35 +350,35 @@
             </NavigationViewItem>
             <NavigationViewItem x:Name="TodayItem" Content="Hoje" Tag="Today">
                 <NavigationViewItem.Icon>
-                    <FontIcon Foreground="#E09B13" Glyph="&#xE735;" />
+                    <FontIcon Foreground="{ThemeResource TetaTodayBrush}" Glyph="&#xE735;" />
                 </NavigationViewItem.Icon>
                 <NavigationViewItem.InfoBadge>
                     <InfoBadge
-                        Background="#F7E6A7"
-                        Foreground="#8B5E00"
+                        Background="{ThemeResource TetaTodayBadgeBackgroundBrush}"
+                        Foreground="{ThemeResource TetaTodayBadgeForegroundBrush}"
                         Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.TodayCount), Mode=OneWay}"
                         Value="{x:Bind ViewModel.TodayCount, Mode=OneWay}" />
                 </NavigationViewItem.InfoBadge>
             </NavigationViewItem>
             <NavigationViewItem Content="Próximos" Tag="Upcoming">
                 <NavigationViewItem.Icon>
-                    <FontIcon Foreground="#E0433E" Glyph="&#xE787;" />
+                    <FontIcon Foreground="{ThemeResource TetaUpcomingBrush}" Glyph="&#xE787;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <NavigationViewItem Content="A qualquer altura" Tag="Anytime">
                 <NavigationViewItem.Icon>
-                    <FontIcon Foreground="#1DB3A4" Glyph="&#xE81E;" />
+                    <FontIcon Foreground="{ThemeResource TetaAnytimeBrush}" Glyph="&#xE81E;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <NavigationViewItem Content="Algum dia" Tag="Someday">
                 <NavigationViewItem.Icon>
-                    <FontIcon Foreground="#A97545" Glyph="&#xE7B8;" />
+                    <FontIcon Foreground="{ThemeResource TetaSomedayBrush}" Glyph="&#xE7B8;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <!-- Completing and deleting tasks come in later rounds. -->
             <NavigationViewItem Content="Registo" IsEnabled="False" Tag="Logbook">
                 <NavigationViewItem.Icon>
-                    <FontIcon Foreground="#3FA557" Glyph="&#xE82D;" />
+                    <FontIcon Foreground="{ThemeResource TetaLogbookBrush}" Glyph="&#xE82D;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <NavigationViewItem Content="Lixo" IsEnabled="False" Tag="Trash">
@@ -347,7 +387,7 @@
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <NavigationViewItemSeparator />
-            <NavigationViewItemHeader Content="Áreas e projetos" />
+            <NavigationViewItemHeader Content="Listas" />
         </NavigationView.MenuItems>
 
         <!-- Lists come back in a later round. -->
@@ -378,9 +418,9 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <FontIcon
+                    x:Name="HeaderIcon"
                     VerticalAlignment="Center"
                     FontSize="26"
-                    Foreground="{x:Bind local:Ui.Brush(ViewModel.Color), Mode=OneWay}"
                     Glyph="{x:Bind ViewModel.Glyph, Mode=OneWay}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock

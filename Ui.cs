@@ -1,9 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Teta.Models;
 using Teta.ViewModels;
-using Windows.UI;
 using Windows.UI.Text;
 
 namespace Teta;
@@ -24,8 +22,6 @@ public static class Ui
     public static TextDecorations Strike(bool done) => done ? TextDecorations.Strikethrough : TextDecorations.None;
 
     public static double Dim(bool done) => done ? 0.45 : 1.0;
-
-    public static SolidColorBrush Brush(Color color) => new(color);
 
     /// <summary>What a screen reader says for a task row.</summary>
     public static string Describe(TodoItem item)

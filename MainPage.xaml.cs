@@ -1,8 +1,10 @@
+using System.Numerics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Teta.Models;
 using Teta.Tasks;
@@ -34,11 +36,17 @@ public sealed partial class MainPage : Page
         _warmUpTimer.Interval = TimeSpan.FromMilliseconds(250);
         _warmUpTimer.IsRepeating = false;
         _warmUpTimer.Tick += (_, _) => LoadComposer();
-        Loaded += (_, _) => _warmUpTimer.Start();
+        Loaded += (_, _) =>
+        {
+            ApplyViewState();
+            _warmUpTimer.Start();
+        };
 
         ViewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.IsNoticeOpen) && ViewModel.IsNoticeOpen)
+            if (e.PropertyName == nameof(MainViewModel.View))
+                ApplyViewState();
+            else if (e.PropertyName == nameof(MainViewModel.IsNoticeOpen) && ViewModel.IsNoticeOpen)
             {
                 _noticeTimer.Stop();
                 _noticeTimer.Start();
@@ -58,6 +66,9 @@ public sealed partial class MainPage : Page
         if ((args.SelectedItem as NavigationViewItem)?.Tag is string tag && Enum.TryParse<ViewKind>(tag, out var view))
             ViewModel.Navigate(view);
     }
+
+    // One visual state per list (see ViewStates in the XAML): it colours the header icon.
+    private void ApplyViewState() => VisualStateManager.GoToState(this, ViewModel.View.ToString(), false);
 
     // Headers don't hover or take focus like task rows; every row gets a name for screen readers.
     private void TaskList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -95,9 +106,31 @@ public sealed partial class MainPage : Page
     private void LoadComposer()
     {
         _warmUpTimer.Stop();
-        if (Composer is null)
-            FindName(nameof(Composer));
+        if (Composer is null && FindName(nameof(Composer)) is UIElement composer)
+            AnimateShowing(composer);
         SyncWhenChips();
+    }
+
+    // A short fade and slide down each time the element appears. Only on showing: fading out
+    // while the list below has already moved up would draw one over the other.
+    private static void AnimateShowing(UIElement element)
+    {
+        var compositor = ElementCompositionPreview.GetElementVisual(element).Compositor;
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.Target = "Opacity";
+        fade.InsertKeyFrame(0, 0);
+        fade.InsertKeyFrame(1, 1);
+        fade.Duration = TimeSpan.FromMilliseconds(160);
+        var slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.Target = "Translation";
+        slide.InsertKeyFrame(0, new Vector3(0, -8, 0));
+        slide.InsertKeyFrame(1, Vector3.Zero);
+        slide.Duration = TimeSpan.FromMilliseconds(160);
+        var show = compositor.CreateAnimationGroup();
+        show.Add(fade);
+        show.Add(slide);
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        ElementCompositionPreview.SetImplicitShowAnimation(element, show);
     }
 
     private void CloseComposer(bool discard)
