@@ -51,9 +51,9 @@ public static class TaskViews
         _ => IsInLists(item, today) && ViewOf(item, today) == view,
     };
 
-    /// <summary>The tasks <paramref name="view"/> shows, in creation order.</summary>
+    /// <summary>The tasks <paramref name="view"/> shows, in their dragged order (see <see cref="TaskOrder"/>).</summary>
     public static List<TodoItem> InView(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null) =>
-        items.Where(i => Shows(view, i, today, project)).ToList();
+        TaskOrder.Sort(items.Where(i => Shows(view, i, today, project)));
 
     /// <summary>The sections of <paramref name="view"/>, as <see cref="Group"/> makes them.</summary>
     public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null) =>
@@ -61,7 +61,7 @@ public static class TaskViews
 
     /// <summary>
     /// Puts the tasks of <paramref name="view"/> (see <see cref="InView"/>) in sections. Lists keep
-    /// creation order: Today puts evening tasks under "Esta noite", Upcoming groups by day, and a
+    /// the order they're given: Today puts evening tasks under "Esta noite", Upcoming groups by day, and a
     /// list of the user's own puts scheduled and Someday tasks after the rest. The Logbook groups by
     /// the day tasks were completed and the Trash lists the latest first. Empty sections are left out.
     /// </summary>

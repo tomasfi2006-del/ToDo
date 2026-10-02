@@ -57,6 +57,9 @@ public sealed class TodoData
     public Guid? ProjectId { get; set; }
     public Guid? ParentId { get; set; }
 
+    /// <summary>Its place in the lists. Missing before round 4: the order of the file is used.</summary>
+    public double? Order { get; set; }
+
     /// <summary>Before round 4: one checklist without a title. Read, never written.</summary>
     public List<ChecklistItemData>? Checklist { get; set; }
 

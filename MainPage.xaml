@@ -799,7 +799,13 @@
                 <ListView
                     x:Name="TaskList"
                     Grid.Row="3"
+                    AllowDrop="True"
+                    CanDragItems="True"
                     ContainerContentChanging="TaskList_ContainerContentChanging"
+                    DragItemsCompleted="TaskList_DragItemsCompleted"
+                    DragItemsStarting="TaskList_DragItemsStarting"
+                    DragOver="TaskList_DragOver"
+                    Drop="TaskList_Drop"
                     ItemContainerStyle="{StaticResource RowStyle}"
                     ItemTemplateSelector="{StaticResource RowSelector}"
                     ItemsSource="{x:Bind ViewModel.Rows}"

@@ -24,12 +24,13 @@ As funcionalidades estão a ser reconstruídas de raiz, por rondas.
 - **Pesquisa** na barra de título (`Ctrl+F`). Procura no título, nas notas, na checklist, nas etiquetas e no nome da lista, sem ligar a acentos nem a maiúsculas ("loiça" encontra "loica"). Com várias palavras, têm de aparecer todas; `#casa` procura essa etiqueta. Entra o Registo e fica de fora o Lixo.
 - **Filtro por etiqueta**: por cima de cada lista há uma barra com as etiquetas que lá existem. Um clique mostra só as tarefas com essa etiqueta; outro clique mostra todas.
 
-**Ronda 4, em curso:**
+**Ronda 4, checklists, etiquetas, subtarefas, seleção múltipla e arrastar:**
 - **Várias checklists** por tarefa, cada uma com título ("Mala", "Documentos"). Ficam **abertas na linha** da tarefa, e os itens marcam-se ali mesmo, sem abrir a tarefa. No criador e no painel, "Adicionar checklist" junta outra. As tarefas antigas ficam com a sua checklist, sem título.
 - O cabeçalho fica na mesma posição em todas as listas.
 - **Etiquetas com cor**: aparecem como chips com um ponto colorido, nas linhas, no criador, no painel e na barra de filtro. No criador e no painel, a caixa "Adicionar etiqueta" sugere as que já usas, e o × de cada chip tira-a da tarefa.
 - **Subtarefas**: no painel de uma tarefa, "Adicionar subtarefa" cria tarefas dentro dela. Cada subtarefa tem o seu "Quando", prazo, etiquetas e checklists, e fica na lista da principal. Aparece indentada por baixo da principal em qualquer lista onde esta esteja; noutras listas aparece sozinha com "↳ principal". A principal mostra o progresso ("1/3"). Concluir a principal conclui as subtarefas; apagá-la manda-as também para o Lixo, e restaurar trá-las de volta.
 - **Seleção múltipla**: `Ctrl+clique` junta ou tira tarefas da seleção e `Shift+clique` escolhe um intervalo. Com duas ou mais, o painel passa a agir sobre todas: concluir ou reabrir, "Quando", lista, juntar ou tirar etiquetas, e apagar (com um só "Desfazer").
+- **Arrastar**: arrasta uma tarefa (ou várias escolhidas) para mudar a ordem dentro da secção. Largada no meio de outra tarefa, passa a ser subtarefa dela. Largada num item do menu, vai para lá: Entrada, Hoje, A qualquer altura, Algum dia, uma das tuas listas, ou o Lixo (com "Desfazer"). A ordem fica guardada.
 - **Gerir etiquetas**: "Etiquetas", no fundo do menu, mostra todas, com o número de tarefas. Ali mudas o nome (dar o nome de outra junta as duas), a cor (8 à escolha) ou apagas uma etiqueta de todas as tarefas.
 
 ## Requisitos
@@ -117,6 +118,7 @@ A cada push, `.github/workflows/ci.yml`:
    - junta e tira uma etiqueta, e muda o nome e a cor de outra em "Etiquetas";
    - cria uma subtarefa, vê-a indentada e conclui-a com a principal;
    - escolhe duas tarefas, junta-lhes uma etiqueta e conclui-as de uma vez;
+   - arrasta com o rato uma tarefa para cima de outra e para "Algum dia" (aviso, não falha, se o runner não aceitar arrastos sintéticos);
    - reinicia e confirma o que ficou guardado, listas incluídas.
 
    Pelo caminho verifica que nada se sobrepõe. As capturas de ecrã ficam no artefacto `screenshots` da execução.

@@ -16,6 +16,8 @@ public sealed partial class MainPage
 
     private void InitializeLists()
     {
+        foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
+            AllowDrops(item);
         ViewModel.Lists.CollectionChanged += (_, _) => SyncListItems();
         SyncListItems();
     }
@@ -62,6 +64,7 @@ public sealed partial class MainPage
         };
         Describe(item, entry);
         entry.PropertyChanged += OnListEntryChanged;
+        AllowDrops(item);
         return item;
     }
 

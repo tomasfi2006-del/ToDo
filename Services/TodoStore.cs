@@ -27,7 +27,7 @@ public sealed class TodoStore
         nameof(TodoItem.Title), nameof(TodoItem.Notes), nameof(TodoItem.When), nameof(TodoItem.IsEvening),
         nameof(TodoItem.ScheduledDate), nameof(TodoItem.Deadline), nameof(TodoItem.Tags), nameof(TodoItem.IsDone),
         nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ProjectId),
-        nameof(TodoItem.ParentId), nameof(TodoItem.ChecklistSummary),
+        nameof(TodoItem.ParentId), nameof(TodoItem.Order), nameof(TodoItem.ChecklistSummary),
     ];
 
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
@@ -91,6 +91,9 @@ public sealed class TodoStore
         if (!IsReady)
             throw new InvalidOperationException("Tasks can't be added before the data file is read.");
         item.ProjectName = NameOf(item.ProjectId);
+        // New tasks go to the end of their list.
+        if (item.Order == 0)
+            item.Order = TaskOrder.Last(_items);
         item.PropertyChanged += OnItemPropertyChanged;
         _items.Add(item);
         ScheduleSave();

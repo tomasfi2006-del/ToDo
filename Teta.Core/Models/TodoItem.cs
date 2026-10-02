@@ -81,6 +81,10 @@ public partial class TodoItem : ObservableObject
 
     public bool IsSubtask => ParentId is not null;
 
+    /// <summary>Its place in the lists, set by dragging: lower comes first. New tasks go last.</summary>
+    [ObservableProperty]
+    public partial double Order { get; set; }
+
     /// <summary>The parent's title, for "↳ parent" on the row. Kept up to date with the views; not saved.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasParent), nameof(ShowsParent))]

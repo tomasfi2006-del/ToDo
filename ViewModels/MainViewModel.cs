@@ -25,7 +25,7 @@ public sealed partial class MainViewModel : ObservableObject
     private static readonly HashSet<string> PlacementProperties =
     [
         nameof(TodoItem.When), nameof(TodoItem.ScheduledDate), nameof(TodoItem.IsEvening),
-        nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ParentId),
+        nameof(TodoItem.IsDone), nameof(TodoItem.CompletedAt), nameof(TodoItem.IsTrashed), nameof(TodoItem.TrashedAt), nameof(TodoItem.ParentId), nameof(TodoItem.Order),
         nameof(TodoItem.ProjectId),
     ];
 
@@ -103,7 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<TagChip> Tags { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks))]
+    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks), nameof(CanReorder))]
     public partial ViewKind View { get; set; }
 
     /// <summary>The list on screen when <see cref="View"/> is <see cref="ViewKind.Project"/>.</summary>
@@ -116,7 +116,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Search results are on screen instead of <see cref="View"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks))]
+    [NotifyPropertyChangedFor(nameof(IsTrashView), nameof(IsProjectView), nameof(CanAddTasks), nameof(CanReorder))]
     public partial bool IsSearching { get; set; }
 
     /// <summary>The Trash is on screen.</summary>
@@ -310,6 +310,46 @@ public sealed partial class MainViewModel : ObservableObject
             ? "Várias listas"
             : Store.FindProject(BulkOps.CommonProject(items))?.Name ?? "Sem lista";
         SelectionTags = BulkOps.TagsOf(items).Select(t => new TagLabel(t)).ToList();
+    }
+
+    /// <summary>Tasks can be dragged into another order in what's on screen.</summary>
+    public bool CanReorder => TaskOrder.CanReorder(View) && !IsSearching;
+
+    /// <summary>Puts dragged tasks between two rows (either may be null at the ends), keeping their own order.</summary>
+    public void MoveTasks(IReadOnlyList<TodoItem> items, TodoItem? after, TodoItem? before)
+    {
+        foreach (var item in TaskOrder.Sort(items))
+        {
+            TaskOrder.Place(Store.Items, item, after, before);
+            after = item;
+        }
+    }
+
+    /// <summary>Drops tasks on a list in the side menu: a "Quando", one of the user's lists, or the Trash.</summary>
+    public void DropOn(IReadOnlyList<TodoItem> items, ViewKind view, Project? project)
+    {
+        if (items.Count == 0 || !TaskOrder.Accepts(view))
+            return;
+        if (Editor.Item is { } open && items.Contains(open) && view == ViewKind.Trash)
+            Editor.Close();
+        if (view == ViewKind.Trash)
+        {
+            _undoItems = BulkOps.Trash(Store.Items, items, DateTimeOffset.Now);
+            ShowNotice(_undoItems.Count == 1 ? "Tarefa apagada." : $"{_undoItems.Count} tarefas apagadas.", NoticeAction.Undo, View, CurrentProject);
+            return;
+        }
+        TaskOrder.Drop(Store.Items, items, view, project?.Id, PtDates.Today());
+        var where = view == ViewKind.Project ? project?.Name ?? "" : TaskViews.Title(view);
+        ShowNotice(items.Count == 1 ? $"Tarefa movida para «{where}»." : $"{items.Count} tarefas movidas para «{where}».", NoticeAction.Show, view, project);
+    }
+
+    /// <summary>Drops tasks on another task: they become its subtasks where allowed. Returns how many did.</summary>
+    public int NestUnder(IReadOnlyList<TodoItem> items, TodoItem parent)
+    {
+        var nested = TaskOrder.DropOnTask(Store.Items, items, parent);
+        if (nested.Count < items.Count)
+            ShowNotice("Uma subtarefa não pode ter subtarefas, nem uma tarefa com subtarefas pode passar a ser uma.", NoticeAction.None, View, CurrentProject);
+        return nested.Count;
     }
 
     /// <summary>The subtasks of the task in the details pane.</summary>

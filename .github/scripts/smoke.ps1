@@ -180,6 +180,26 @@ function Find-SearchBox([System.Diagnostics.Process] $p) {
         Select-Object -First 1
 }
 
+# Drags with the mouse from the middle of one element to a point of another (0..1 of its height).
+function Move-Mouse([System.Diagnostics.Process] $p, $from, $to, [double] $atHeight = 0.5) {
+    $a = $from.Current.BoundingRectangle
+    $b = $to.Current.BoundingRectangle
+    $x1 = [int]($a.X + $a.Width / 2); $y1 = [int]($a.Y + $a.Height / 2)
+    $x2 = [int]($b.X + $b.Width / 2); $y2 = [int]($b.Y + $b.Height * $atHeight)
+    [void] [Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
+    [void] [Smoke.Win32]::SetCursorPos($x1, $y1)
+    Start-Sleep -Milliseconds 200
+    [Smoke.Win32]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 200
+    for ($i = 1; $i -le 20; $i++) {
+        [void] [Smoke.Win32]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 20), [int]($y1 + ($y2 - $y1) * $i / 20))
+        Start-Sleep -Milliseconds 40
+    }
+    Start-Sleep -Milliseconds 300
+    [Smoke.Win32]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 1000
+}
+
 # A drop-down button opens its menu by expanding rather than by being invoked.
 function Open-DropDown([System.Diagnostics.Process] $p, [string] $name) {
     $button = Find-All $p $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
@@ -548,6 +568,27 @@ Invoke-Button $app 'Fechar a seleção'
 Invoke-Button $app 'Open Navigation'
 Assert-Running $app 'while acting on several tasks'
 
+# 10f. Dragging with the mouse: "Correr" above "Ler", then "Ler" onto "Algum dia" in the menu.
+# A runner may not turn synthetic mouse moves into a drag; then this only warns (the rules
+# behind dragging are covered by the core's tests).
+New-Task $app 'Ler'
+New-Task $app 'Correr'
+$read = Find-Row $app 'Ler'
+$run = Find-Row $app 'Correr'
+Move-Mouse $app $run $read 0.1
+Save-Screenshot '15l-dragged'
+Show-State $app 'after dragging'
+Assert-Running $app 'while dragging'
+$read = Find-Row $app 'Ler'
+$run = Find-Row $app 'Correr'
+$script:dragged = $run -and $read -and $run.Current.BoundingRectangle.Y -lt $read.Current.BoundingRectangle.Y
+if ($script:dragged) { Write-Host 'Dragging reordered the list.' } else { Write-Host '::warning::Dragging did not reorder the rows here.' }
+if ($read) {
+    Move-Mouse $app $read (Find-Nav $app 'Algum dia')
+    Save-Screenshot '15m-dropped-on-menu'
+    Assert-Running $app 'while dropping on the menu'
+}
+
 # 11. Close it and check what reached the data file.
 Stop-App $app
 if (-not (Test-Path $dataFile)) {
@@ -592,6 +633,15 @@ if (-not $tickets -or $tickets.ParentId -ne $trip.Id -or -not $tickets.IsDone -o
     Write-Host '::error::The subtask, or its completion with the parent, was not saved.'
     exit 1
 }
+$read = $items | Where-Object Title -eq 'Ler'
+$run = $items | Where-Object Title -eq 'Correr'
+if (-not $read -or -not $run) {
+    Write-Host '::error::The tasks for the drag were not saved.'
+    exit 1
+}
+if ($script:dragged -and $run.Order -ge $read.Order) { Write-Host '::warning::The dragged order was shown but not saved.' }
+if ($read.When -eq 'Someday') { Write-Host 'Dropping on "Algum dia" moved the task there.' }
+else { Write-Host "::warning::Dropping on the menu did not move the task here (When=$($read.When))." }
 $map = $items | Where-Object Title -eq 'Mapa'
 if (-not $map -or -not $map.IsDone -or $map.Tags -ne '#grupo') {
     Write-Host '::error::The tasks completed and tagged together were not saved as such.'
