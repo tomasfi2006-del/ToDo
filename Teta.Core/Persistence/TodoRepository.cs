@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Teta.Models;
+using Teta.Tasks;
 
 namespace Teta.Persistence;
 
@@ -22,7 +23,11 @@ public enum LoadStatus
     NewerVersion,
 }
 
-public sealed record LoadResult(LoadStatus Status, IReadOnlyList<TodoItem> Items, string? BackupPath = null);
+public sealed record LoadResult(LoadStatus Status, IReadOnlyList<TodoItem> Items, string? BackupPath = null)
+{
+    /// <summary>The user's own lists.</summary>
+    public IReadOnlyList<Project> Projects { get; init; } = [];
+}
 
 public enum SaveResult { Saved, Skipped, Failed }
 
@@ -34,9 +39,6 @@ public enum SaveResult { Saved, Skipped, Failed }
 public sealed class TodoRepository
 {
     public const int SchemaVersion = 1;
-
-    // Lists aren't shown yet, but the ones in the file are written back untouched.
-    private List<ProjectData> _projects = [];
 
     public TodoRepository(string path)
     {
@@ -81,21 +83,21 @@ public sealed class TodoRepository
         if (data is null)
             return SetAside();
 
-        _projects = data.Projects?.Where(p => p is not null).ToList() ?? [];
-        var items = FromData(data.Items ?? []);
+        var projects = FromData(data.Projects ?? []);
+        var items = FromData(data.Items ?? [], projects.Select(p => p.Id).ToHashSet());
         if (data.SchemaVersion > SchemaVersion)
         {
             IsReadOnly = true;
-            return new(LoadStatus.NewerVersion, items);
+            return new(LoadStatus.NewerVersion, items) { Projects = projects };
         }
-        return new(LoadStatus.Loaded, items);
+        return new(LoadStatus.Loaded, items) { Projects = projects };
     }
 
-    /// <summary>Copies what to save. Call it on the thread that changes the items.</summary>
-    public StoreData Snapshot(IEnumerable<TodoItem> items) => new()
+    /// <summary>Copies what to save. Call it on the thread that changes the items and lists.</summary>
+    public StoreData Snapshot(IEnumerable<TodoItem> items, IEnumerable<Project> projects) => new()
     {
         SchemaVersion = SchemaVersion,
-        Projects = _projects,
+        Projects = projects.Select(p => new ProjectData { Id = p.Id, Name = p.Name, CreatedAt = p.CreatedAt }).ToList(),
         Items = items.Select(ToData).ToList(),
     };
 
@@ -175,21 +177,46 @@ public sealed class TodoRepository
         }
     }
 
-    private static List<TodoItem> FromData(List<TodoData> data)
+    private static List<Project> FromData(List<ProjectData> data)
+    {
+        var ids = new HashSet<Guid>();
+        var projects = new List<Project>(data.Count);
+        foreach (var d in data)
+        {
+            if (d is null)
+                continue;
+            // A repeated id keeps its tasks with the first list that has it.
+            var name = ListNames.Clean(d.Name ?? "");
+            projects.Add(new Project
+            {
+                Id = UniqueId(d.Id, ids),
+                CreatedAt = d.CreatedAt,
+                Name = name.Length > 0 ? name : "Sem nome",
+            });
+        }
+        return projects;
+    }
+
+    private static List<TodoItem> FromData(List<TodoData> data, HashSet<Guid> projects)
     {
         var ids = new HashSet<Guid>();
         var items = new List<TodoItem>(data.Count);
         foreach (var d in data)
             if (d is not null)
-                items.Add(FromData(d, ids));
+                items.Add(FromData(d, ids, projects));
         return items;
     }
 
-    private static TodoItem FromData(TodoData d, HashSet<Guid> ids)
+    private static Guid UniqueId(Guid id, HashSet<Guid> ids)
     {
-        var id = d.Id;
         while (id == Guid.Empty || !ids.Add(id))
             id = Guid.NewGuid();
+        return id;
+    }
+
+    private static TodoItem FromData(TodoData d, HashSet<Guid> ids, HashSet<Guid> projects)
+    {
+        var id = UniqueId(d.Id, ids);
 
         var when = Enum.TryParse<WhenKind>(d.When, ignoreCase: true, out var w) && Enum.IsDefined(w) ? w : WhenKind.Inbox;
         var scheduled = ParseDate(d.ScheduledDate);
@@ -197,6 +224,10 @@ public sealed class TodoRepository
             when = WhenKind.Anytime;
         if (when != WhenKind.Upcoming)
             scheduled = null;
+        // A list that no longer exists is dropped, and a task in a list isn't in the Inbox.
+        var project = d.ProjectId is { } p && projects.Contains(p) ? p : (Guid?)null;
+        if (project is not null && when == WhenKind.Inbox)
+            when = WhenKind.Anytime;
 
         var item = new TodoItem
         {
@@ -214,7 +245,7 @@ public sealed class TodoRepository
             CompletedAt = d.CompletedAt,
             IsTrashed = d.IsTrashed,
             TrashedAt = d.IsTrashed ? d.TrashedAt : null,
-            ProjectId = d.ProjectId,
+            ProjectId = project,
         };
         if (d.Checklist is not null)
             foreach (var c in d.Checklist)

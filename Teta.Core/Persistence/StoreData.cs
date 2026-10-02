@@ -17,6 +17,9 @@ public sealed class ProjectData
 {
     public Guid Id { get; set; }
     public string? Name { get; set; }
+
+    /// <summary>Missing in files from version 0.</summary>
+    public DateTimeOffset? CreatedAt { get; set; }
 }
 
 public sealed class TodoData

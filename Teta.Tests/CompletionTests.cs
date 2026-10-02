@@ -135,7 +135,7 @@ public class CompletionTests
             var trashed = new TodoItem { Title = "trashed" };
             trashed.MoveToTrash(At(Today, 15));
             var repository = new TodoRepository(Path.Combine(folder, "teta.json"));
-            repository.Save(repository.Snapshot([done, trashed]));
+            repository.Save(repository.Snapshot([done, trashed], []));
 
             var items = new TodoRepository(Path.Combine(folder, "teta.json")).Load().Items;
 

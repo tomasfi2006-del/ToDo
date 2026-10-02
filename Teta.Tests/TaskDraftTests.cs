@@ -172,6 +172,7 @@ public class TaskDraftTests
     [InlineData(ViewKind.Someday, WhenChoice.Someday)]
     [InlineData(ViewKind.Logbook, WhenChoice.Inbox)]
     [InlineData(ViewKind.Trash, WhenChoice.Inbox)]
+    [InlineData(ViewKind.Project, WhenChoice.Anytime)]
     public void The_default_choice_keeps_the_task_in_the_current_list(ViewKind view, WhenChoice expected)
     {
         Assert.Equal(expected, TaskDraft.DefaultFor(view));
@@ -185,6 +186,49 @@ public class TaskDraftTests
             var item = Create(new TaskDraft { Title = "x", When = TaskDraft.DefaultFor(view) });
             Assert.True(TaskViews.Shows(view, item, Today), $"{view}");
         }
+    }
+
+    [Fact]
+    public void Picking_a_list_takes_the_draft_out_of_the_inbox()
+    {
+        var list = Guid.NewGuid();
+        var draft = new TaskDraft { Title = "x", When = WhenChoice.Inbox };
+
+        draft.ProjectId = list;
+        Assert.Equal(WhenChoice.Anytime, draft.When);
+
+        // Any other choice keeps the list.
+        draft.When = WhenChoice.Someday;
+        Assert.Equal(list, draft.ProjectId);
+
+        var item = Create(draft);
+        Assert.Equal(list, item.ProjectId);
+        Assert.Equal(WhenKind.Someday, item.When);
+    }
+
+    [Fact]
+    public void Picking_the_inbox_drops_the_list()
+    {
+        var draft = new TaskDraft { Title = "x", ProjectId = Guid.NewGuid() };
+
+        draft.When = WhenChoice.Inbox;
+
+        Assert.Null(draft.ProjectId);
+        Assert.Null(Create(draft).ProjectId);
+    }
+
+    [Fact]
+    public void Clear_can_start_the_next_task_in_a_list()
+    {
+        var list = Guid.NewGuid();
+        var draft = new TaskDraft { Title = "x", When = WhenChoice.Today, ProjectId = Guid.NewGuid() };
+
+        draft.Clear(WhenChoice.Anytime, list);
+        Assert.Equal((WhenChoice.Anytime, (Guid?)list), (draft.When, draft.ProjectId));
+        Assert.False(draft.IsDirty);
+
+        draft.Clear(WhenChoice.Inbox, list);
+        Assert.Equal((WhenChoice.Inbox, (Guid?)null), (draft.When, draft.ProjectId));
     }
 
     [Fact]

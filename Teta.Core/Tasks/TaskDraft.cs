@@ -39,6 +39,10 @@ public sealed partial class TaskDraft : ObservableObject
     [ObservableProperty]
     public partial WhenChoice When { get; set; }
 
+    /// <summary>The list the task goes in. It follows the same rule as a task: a list means not the Inbox.</summary>
+    [ObservableProperty]
+    public partial Guid? ProjectId { get; set; }
+
     /// <summary>The day picked when <see cref="When"/> is <see cref="WhenChoice.Date"/>.</summary>
     [ObservableProperty]
     public partial DateOnly? Date { get; set; }
@@ -50,7 +54,10 @@ public sealed partial class TaskDraft : ObservableObject
 
     public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
 
-    /// <summary>Something was typed or picked that would be lost by clearing.</summary>
+    /// <summary>
+    /// Something was typed or picked that would be lost by clearing. "Quando" and the list don't
+    /// count: they follow the list on screen until something is typed.
+    /// </summary>
     public bool IsDirty =>
         HasTitle || !string.IsNullOrWhiteSpace(Notes) || !string.IsNullOrWhiteSpace(Tags) ||
         Date is not null || Deadline is not null || Checklist.Any(c => !string.IsNullOrWhiteSpace(c.Text));
@@ -101,6 +108,7 @@ public sealed partial class TaskDraft : ObservableObject
         };
 
         TaskSchedule.Apply(item, When, Date, today);
+        TaskSchedule.AssignProject(item, ProjectId);
 
         foreach (var entry in Checklist)
         {
@@ -112,13 +120,14 @@ public sealed partial class TaskDraft : ObservableObject
         return item;
     }
 
-    /// <summary>Empties every field and selects <paramref name="when"/>.</summary>
-    public void Clear(WhenChoice when)
+    /// <summary>Empties every field and selects <paramref name="when"/> and the list <paramref name="projectId"/>.</summary>
+    public void Clear(WhenChoice when, Guid? projectId = null)
     {
         Title = Notes = Tags = "";
         Date = null;
         Deadline = null;
         Checklist.Clear();
+        ProjectId = projectId;
         When = when;
     }
 
@@ -127,10 +136,22 @@ public sealed partial class TaskDraft : ObservableObject
     {
         ViewKind.Today => WhenChoice.Today,
         ViewKind.Upcoming => WhenChoice.Tomorrow,
-        ViewKind.Anytime => WhenChoice.Anytime,
+        ViewKind.Anytime or ViewKind.Project => WhenChoice.Anytime,
         ViewKind.Someday => WhenChoice.Someday,
         _ => WhenChoice.Inbox,
     };
+
+    partial void OnWhenChanged(WhenChoice value)
+    {
+        if (value == WhenChoice.Inbox)
+            ProjectId = null;
+    }
+
+    partial void OnProjectIdChanged(Guid? value)
+    {
+        if (value is not null && When == WhenChoice.Inbox)
+            When = WhenChoice.Anytime;
+    }
 
     // A pasted title can carry line breaks; a title is one line.
     private static string CleanTitle(string title) =>

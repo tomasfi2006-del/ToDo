@@ -3,15 +3,17 @@ using Teta.Models;
 
 namespace Teta.Tasks;
 
-public enum ViewKind { Inbox, Today, Upcoming, Anytime, Someday, Logbook, Trash }
+/// <summary>The built-in lists, plus <see cref="Project"/> for a list of the user's own.</summary>
+public enum ViewKind { Inbox, Today, Upcoming, Anytime, Someday, Logbook, Trash, Project }
 
 /// <summary>A run of tasks in a list, under a heading when <see cref="Title"/> is set.</summary>
 public sealed record TaskSection(string Key, string? Title, bool IsEvening, IReadOnlyList<TodoItem> Items);
 
 /// <summary>
-/// Which tasks each list shows, and in what sections. Each task is in exactly one list: its
-/// "Quando" list while open, and also on the day it was completed (struck through, like Things);
-/// from the next day on, the Logbook. Trashed tasks are only in the Trash.
+/// Which tasks each list shows, and in what sections. Each task is in exactly one "Quando" list:
+/// while open, and also on the day it was completed (struck through, like Things); from the next
+/// day on, the Logbook. A task in a list of the user's own also shows there. Trashed tasks are only
+/// in the Trash.
 /// </summary>
 public static class TaskViews
 {
@@ -25,7 +27,10 @@ public static class TaskViews
     public static bool IsInLogbook(TodoItem item, DateOnly today) =>
         !item.IsTrashed && item.IsDone && !(item.CompletedOn >= today);
 
-    /// <summary>The list a task shows in: its "Quando", except that a scheduled task moves to Today when its day comes.</summary>
+    /// <summary>
+    /// The "Quando" list a task shows in, except that a scheduled task moves to Today when its day
+    /// comes. The Inbox only has tasks without a list.
+    /// </summary>
     public static ViewKind ViewOf(TodoItem item, DateOnly today) => item.When switch
     {
         WhenKind.Today => ViewKind.Today,
@@ -34,35 +39,40 @@ public static class TaskViews
             : ViewKind.Upcoming,
         WhenKind.Anytime => ViewKind.Anytime,
         WhenKind.Someday => ViewKind.Someday,
-        _ => ViewKind.Inbox,
+        _ => item.ProjectId is null ? ViewKind.Inbox : ViewKind.Anytime,
     };
 
-    public static bool Shows(ViewKind view, TodoItem item, DateOnly today) => view switch
+    /// <summary>Whether <paramref name="view"/> shows the task; for <see cref="ViewKind.Project"/>, the list <paramref name="project"/>.</summary>
+    public static bool Shows(ViewKind view, TodoItem item, DateOnly today, Guid? project = null) => view switch
     {
         ViewKind.Trash => item.IsTrashed,
         ViewKind.Logbook => IsInLogbook(item, today),
+        ViewKind.Project => IsInLists(item, today) && project is not null && item.ProjectId == project,
         _ => IsInLists(item, today) && ViewOf(item, today) == view,
     };
 
+    /// <summary>The tasks <paramref name="view"/> shows, in creation order.</summary>
+    public static List<TodoItem> InView(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null) =>
+        items.Where(i => Shows(view, i, today, project)).ToList();
+
+    /// <summary>The sections of <paramref name="view"/>, as <see cref="Group"/> makes them.</summary>
+    public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today, Guid? project = null) =>
+        Group(InView(items, view, today, project), view, today);
+
     /// <summary>
-    /// The sections of <paramref name="view"/>. Lists keep creation order: Today puts evening tasks
-    /// under "Esta noite", Upcoming groups by day. The Logbook groups by the day tasks were completed
-    /// and the Trash lists the latest first. Empty sections are left out.
+    /// Puts the tasks of <paramref name="view"/> (see <see cref="InView"/>) in sections. Lists keep
+    /// creation order: Today puts evening tasks under "Esta noite", Upcoming groups by day, and a
+    /// list of the user's own puts scheduled and Someday tasks after the rest. The Logbook groups by
+    /// the day tasks were completed and the Trash lists the latest first. Empty sections are left out.
     /// </summary>
-    public static IReadOnlyList<TaskSection> Sections(IEnumerable<TodoItem> items, ViewKind view, DateOnly today)
+    public static IReadOnlyList<TaskSection> Group(IReadOnlyList<TodoItem> shown, ViewKind view, DateOnly today)
     {
-        var shown = items.Where(i => Shows(view, i, today)).ToList();
         switch (view)
         {
             case ViewKind.Today:
-                var sections = new List<TaskSection>(2);
-                var day = shown.Where(i => !i.IsEvening).ToList();
-                var evening = shown.Where(i => i.IsEvening).ToList();
-                if (day.Count > 0)
-                    sections.Add(new("today", null, false, day));
-                if (evening.Count > 0)
-                    sections.Add(new("evening", "Esta noite", true, evening));
-                return sections;
+                return NonEmpty(
+                    new("today", null, false, shown.Where(i => !i.IsEvening).ToList()),
+                    new("evening", "Esta noite", true, shown.Where(i => i.IsEvening).ToList()));
 
             case ViewKind.Upcoming:
                 return shown
@@ -74,6 +84,12 @@ public static class TaskViews
                         false,
                         g.ToList()))
                     .ToList();
+
+            case ViewKind.Project:
+                return NonEmpty(
+                    new("now", null, false, shown.Where(i => ViewOf(i, today) is not (ViewKind.Upcoming or ViewKind.Someday)).ToList()),
+                    new("scheduled", "Agendadas", false, shown.Where(i => ViewOf(i, today) == ViewKind.Upcoming).OrderBy(i => i.ScheduledDate).ToList()),
+                    new("someday", "Algum dia", false, shown.Where(i => ViewOf(i, today) == ViewKind.Someday).ToList()));
 
             case ViewKind.Logbook:
                 return shown
@@ -87,11 +103,10 @@ public static class TaskViews
                     .ToList();
 
             case ViewKind.Trash:
-                shown = shown.OrderByDescending(i => i.TrashedAt ?? DateTimeOffset.MinValue).ToList();
-                return shown.Count > 0 ? [new TaskSection("all", null, false, shown)] : [];
+                return NonEmpty(new TaskSection("all", null, false, shown.OrderByDescending(i => i.TrashedAt ?? DateTimeOffset.MinValue).ToList()));
 
             default:
-                return shown.Count > 0 ? [new TaskSection("all", null, false, shown)] : [];
+                return NonEmpty(new TaskSection("all", null, false, shown));
         }
     }
 
@@ -111,4 +126,53 @@ public static class TaskViews
         }
         return (inbox, todays);
     }
+
+    /// <summary>For each list of the user's own: how many of its tasks are done, out of how many. The trash doesn't count.</summary>
+    public static Dictionary<Guid, (int Done, int Total)> ListProgress(IEnumerable<TodoItem> items)
+    {
+        var progress = new Dictionary<Guid, (int Done, int Total)>();
+        foreach (var item in items)
+        {
+            if (item.IsTrashed || item.ProjectId is not { } id)
+                continue;
+            var (done, total) = progress.GetValueOrDefault(id);
+            progress[id] = (done + (item.IsDone ? 1 : 0), total + 1);
+        }
+        return progress;
+    }
+
+    /// <summary>
+    /// The tags used by <paramref name="items"/>, without the '#': the most used first, ties in
+    /// alphabetical order. Spellings that differ only in case or accents count as one tag.
+    /// </summary>
+    public static IReadOnlyList<string> TagsIn(IEnumerable<TodoItem> items)
+    {
+        var tags = new Dictionary<string, (string Name, int Count)>();
+        foreach (var item in items)
+            foreach (var tag in TagText.Split(item.Tags))
+            {
+                var key = TextFold.Fold(tag);
+                tags[key] = tags.TryGetValue(key, out var seen) ? (seen.Name, seen.Count + 1) : (tag, 1);
+            }
+        return tags
+            .OrderByDescending(t => t.Value.Count)
+            .ThenBy(t => t.Key, StringComparer.Ordinal)
+            .Select(t => t.Value.Name)
+            .ToList();
+    }
+
+    /// <summary>The name of a built-in list. A list of the user's own goes by its own name.</summary>
+    public static string Title(ViewKind view) => view switch
+    {
+        ViewKind.Inbox => "Entrada",
+        ViewKind.Today => "Hoje",
+        ViewKind.Upcoming => "Próximos",
+        ViewKind.Anytime => "A qualquer altura",
+        ViewKind.Someday => "Algum dia",
+        ViewKind.Logbook => "Registo",
+        ViewKind.Trash => "Lixo",
+        _ => "Lista",
+    };
+
+    private static List<TaskSection> NonEmpty(params TaskSection[] sections) => sections.Where(s => s.Items.Count > 0).ToList();
 }

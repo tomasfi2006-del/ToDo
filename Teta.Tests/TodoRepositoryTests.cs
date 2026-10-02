@@ -28,6 +28,7 @@ public sealed class TodoRepositoryTests : IDisposable
     [Fact]
     public void Everything_survives_a_save_and_load()
     {
+        var casa = new Project { Name = "Casa", CreatedAt = new DateTimeOffset(2026, 9, 30, 18, 0, 0, TimeSpan.FromHours(1)) };
         var item = new TodoItem
         {
             CreatedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.FromHours(1)),
@@ -37,17 +38,19 @@ public sealed class TodoRepositoryTests : IDisposable
             ScheduledDate = new DateOnly(2026, 10, 9),
             Deadline = new DateOnly(2026, 10, 12),
             Tags = "#casa #férias",
-            ProjectId = Guid.NewGuid(),
+            ProjectId = casa.Id,
         };
         item.Checklist.Add(new ChecklistItem { Text = "Pão", IsDone = true });
         item.Checklist.Add(new ChecklistItem { Text = "Leite" });
         var evening = new TodoItem { Title = "Ler", When = WhenKind.Today, IsEvening = true, IsDone = true, CompletedAt = DateTimeOffset.Now };
 
         var repository = Repository();
-        Assert.Equal(SaveResult.Saved, repository.Save(repository.Snapshot([item, evening])));
+        Assert.Equal(SaveResult.Saved, repository.Save(repository.Snapshot([item, evening], [casa])));
         var result = Repository().Load();
 
         Assert.Equal(LoadStatus.Loaded, result.Status);
+        var list = Assert.Single(result.Projects);
+        Assert.Equal((casa.Id, casa.Name, casa.CreatedAt), (list.Id, list.Name, list.CreatedAt));
         Assert.Equal(2, result.Items.Count);
         var loaded = result.Items[0];
         Assert.Equal(item.Id, loaded.Id);
@@ -69,7 +72,7 @@ public sealed class TodoRepositoryTests : IDisposable
     public void Dates_are_written_as_plain_days()
     {
         var repository = Repository();
-        repository.Save(repository.Snapshot([new TodoItem { Title = "x", When = WhenKind.Upcoming, ScheduledDate = new DateOnly(2026, 10, 9) }]));
+        repository.Save(repository.Snapshot([new TodoItem { Title = "x", When = WhenKind.Upcoming, ScheduledDate = new DateOnly(2026, 10, 9) }], []));
 
         var json = File.ReadAllText(DataFile);
 
@@ -110,8 +113,10 @@ public sealed class TodoRepositoryTests : IDisposable
         Assert.False(dentist.IsEvening);
         Assert.Equal(new DateOnly(2026, 10, 2), dentist.ScheduledDate);
 
-        // The lists are written back even though nothing shows them yet.
-        repository.Save(repository.Snapshot(result.Items));
+        var casa = Assert.Single(result.Projects);
+        Assert.Equal((projectId, "Casa"), (casa.Id, casa.Name));
+        Assert.Null(casa.CreatedAt);
+        repository.Save(repository.Snapshot(result.Items, result.Projects));
         Assert.Contains("\"Name\":\"Casa\"", File.ReadAllText(DataFile));
     }
 
@@ -167,7 +172,7 @@ public sealed class TodoRepositoryTests : IDisposable
 
         // With the copy safe, saving is allowed again.
         Assert.False(repository.IsReadOnly);
-        Assert.Equal(SaveResult.Saved, repository.Save(repository.Snapshot([new TodoItem { Title = "novo" }])));
+        Assert.Equal(SaveResult.Saved, repository.Save(repository.Snapshot([new TodoItem { Title = "novo" }], [])));
         Assert.Equal(damaged, File.ReadAllText(result.BackupPath));
     }
 
@@ -205,7 +210,7 @@ public sealed class TodoRepositoryTests : IDisposable
 
         Assert.Equal(LoadStatus.Unreadable, result.Status);
         Assert.True(repository.IsReadOnly);
-        Assert.Equal(SaveResult.Skipped, repository.Save(repository.Snapshot([new TodoItem { Title = "x" }])));
+        Assert.Equal(SaveResult.Skipped, repository.Save(repository.Snapshot([new TodoItem { Title = "x" }], [])));
         Assert.True(Directory.Exists(DataFile));
     }
 
@@ -220,7 +225,7 @@ public sealed class TodoRepositoryTests : IDisposable
 
         Assert.Equal(LoadStatus.NewerVersion, result.Status);
         Assert.Equal("a", Assert.Single(result.Items).Title);
-        Assert.Equal(SaveResult.Skipped, repository.Save(repository.Snapshot(result.Items)));
+        Assert.Equal(SaveResult.Skipped, repository.Save(repository.Snapshot(result.Items, result.Projects)));
         Assert.Equal(newer, File.ReadAllText(DataFile));
     }
 
@@ -232,8 +237,60 @@ public sealed class TodoRepositoryTests : IDisposable
         File.WriteAllText(blocker, "");
         var repository = new TodoRepository(Path.Combine(blocker, "teta.json"));
 
-        Assert.Equal(SaveResult.Failed, repository.Save(repository.Snapshot([new TodoItem { Title = "x" }])));
+        Assert.Equal(SaveResult.Failed, repository.Save(repository.Snapshot([new TodoItem { Title = "x" }], [])));
         Assert.Equal(["blocked"], Directory.GetFiles(_folder).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Tasks_lose_a_list_that_no_longer_exists()
+    {
+        var kept = Guid.NewGuid();
+        File.WriteAllText(DataFile, $$"""
+            {"SchemaVersion":1,"Projects":[{"Id":"{{kept}}","Name":"Casa"}],"Items":[
+              {"Title":"a","When":"Anytime","ProjectId":"{{kept}}"},
+              {"Title":"b","When":"Anytime","ProjectId":"{{Guid.NewGuid()}}"}
+            ]}
+            """);
+
+        var items = Repository().Load().Items;
+
+        Assert.Equal(kept, items[0].ProjectId);
+        Assert.Null(items[1].ProjectId);
+    }
+
+    [Fact]
+    public void A_task_in_a_list_is_not_left_in_the_inbox()
+    {
+        var list = Guid.NewGuid();
+        File.WriteAllText(DataFile, $$"""
+            {"SchemaVersion":1,"Projects":[{"Id":"{{list}}","Name":"Casa"}],"Items":[{"Title":"a","When":"Inbox","ProjectId":"{{list}}"}]}
+            """);
+
+        var item = Assert.Single(Repository().Load().Items);
+
+        Assert.Equal(WhenKind.Anytime, item.When);
+        Assert.Equal(list, item.ProjectId);
+    }
+
+    [Fact]
+    public void Odd_lists_are_repaired_on_load()
+    {
+        var id = Guid.NewGuid();
+        File.WriteAllText(DataFile, $$"""
+            {"SchemaVersion":1,"Projects":[
+              {"Id":"{{id}}","Name":"  Casa \n nova "},
+              {"Id":"{{id}}","Name":"Outra"},
+              {"Name":null},
+              null
+            ],"Items":[{"Title":"a","When":"Anytime","ProjectId":"{{id}}"}]}
+            """);
+
+        var result = Repository().Load();
+
+        Assert.Equal(["Casa nova", "Outra", "Sem nome"], result.Projects.Select(p => p.Name));
+        Assert.Equal(3, result.Projects.Select(p => p.Id).Where(i => i != Guid.Empty).Distinct().Count());
+        Assert.Equal(id, result.Projects[0].Id);
+        Assert.Equal(id, Assert.Single(result.Items).ProjectId);
     }
 
     [Theory]

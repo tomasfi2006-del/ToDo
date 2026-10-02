@@ -15,7 +15,7 @@ public partial class TodoItem : ObservableObject
 {
     public TodoItem()
     {
-        Title = Notes = Tags = "";
+        Title = Notes = Tags = ProjectName = "";
         Checklist.CollectionChanged += OnChecklistChanged;
     }
 
@@ -32,14 +32,17 @@ public partial class TodoItem : ObservableObject
     public partial string Notes { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WhenText), nameof(HasWhenText))]
     public partial WhenKind When { get; set; }
 
     /// <summary>A Today task that belongs in the "Esta noite" section.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WhenText))]
     public partial bool IsEvening { get; set; }
 
     /// <summary>The day an Upcoming task comes due; from then on it shows in Today.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WhenText), nameof(HasWhenText))]
     public partial DateOnly? ScheduledDate { get; set; }
 
     [ObservableProperty]
@@ -64,9 +67,14 @@ public partial class TodoItem : ObservableObject
     [ObservableProperty]
     public partial DateTimeOffset? TrashedAt { get; set; }
 
-    /// <summary>Kept from older data files; lists come back in a later round.</summary>
+    /// <summary>The list it's in, if any. A task in a list is never in the Inbox (see <see cref="Tasks.TaskSchedule.AssignProject"/>).</summary>
     [ObservableProperty]
     public partial Guid? ProjectId { get; set; }
+
+    /// <summary>The name of its list, for the row. The store keeps it up to date; it isn't saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProject))]
+    public partial string ProjectName { get; set; }
 
     public ObservableCollection<ChecklistItem> Checklist { get; } = [];
 
@@ -79,6 +87,21 @@ public partial class TodoItem : ObservableObject
     public bool HasDetails => HasNotes || HasTags || HasChecklist;
 
     public string ChecklistSummary => $"{Checklist.Count(c => c.IsDone)}/{Checklist.Count}";
+    public bool HasProject => ProjectName.Length > 0;
+
+    /// <summary>
+    /// When it's planned, for its row in a list of its own: "Hoje", "Esta noite", "Amanhã" or a day
+    /// such as "sex, 9 out". Empty for Anytime and Someday, which the list's sections already say.
+    /// </summary>
+    public string WhenText => When switch
+    {
+        WhenKind.Today => IsEvening ? "Esta noite" : "Hoje",
+        WhenKind.Upcoming when ScheduledDate is { } day => day <= PtDates.Today() ? "Hoje" : PtDates.Relative(day, PtDates.Today()),
+        _ => "",
+    };
+
+    public bool HasWhenText => When == WhenKind.Today || (When == WhenKind.Upcoming && ScheduledDate is not null);
+
     public bool HasDeadline => Deadline is not null;
     public string DeadlineText => Deadline is { } d ? PtDates.Relative(d, PtDates.Today()) : "";
 
@@ -115,6 +138,8 @@ public partial class TodoItem : ObservableObject
             OnPropertyChanged(nameof(DeadlineText));
             OnPropertyChanged(nameof(IsDeadlineDue));
         }
+        if (When == WhenKind.Upcoming)
+            OnPropertyChanged(nameof(WhenText));
     }
 
     private void OnChecklistChanged(object? sender, NotifyCollectionChangedEventArgs e)
