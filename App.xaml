@@ -25,6 +25,7 @@
                     <SolidColorBrush x:Key="TetaEveningBrush" Color="#4B5FD6" />
                     <SolidColorBrush x:Key="TetaTodayBadgeBackgroundBrush" Color="#F7E6A7" />
                     <SolidColorBrush x:Key="TetaTodayBadgeForegroundBrush" Color="#7A5200" />
+                    <SolidColorBrush x:Key="ComposerModalBackdrop" Color="#66101828" />
                     <SolidColorBrush x:Key="ComposerModalCardBackground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="ComposerModalCardBorder" Color="#E2E8F0" />
                     <SolidColorBrush x:Key="ComposerModalDivider" Color="#EEF2F6" />
@@ -43,6 +44,7 @@
                     <SolidColorBrush x:Key="TetaEveningBrush" Color="#8E9CFF" />
                     <SolidColorBrush x:Key="TetaTodayBadgeBackgroundBrush" Color="#4D3D12" />
                     <SolidColorBrush x:Key="TetaTodayBadgeForegroundBrush" Color="#F7D774" />
+                    <SolidColorBrush x:Key="ComposerModalBackdrop" Color="#B8080C14" />
                     <SolidColorBrush x:Key="ComposerModalCardBackground" Color="#1C2230" />
                     <SolidColorBrush x:Key="ComposerModalCardBorder" Color="#2A3441" />
                     <SolidColorBrush x:Key="ComposerModalDivider" Color="#252D3D" />
@@ -61,6 +63,7 @@
                     <SolidColorBrush x:Key="TetaEveningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="TetaTodayBadgeBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="TetaTodayBadgeForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="ComposerModalBackdrop" Opacity="0.85" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="ComposerModalCardBackground" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="ComposerModalCardBorder" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="ComposerModalDivider" Color="{ThemeResource SystemColorWindowTextColor}" />

@@ -534,6 +534,15 @@ Set-Value $newItems[0] 'Escova'
 Set-Value $titles[1] 'Documentos'
 Set-Value $newItems[1] 'Passaporte'
 Save-Screenshot '15b-checklists-composer'
+# However much it holds, the composer keeps its buttons in view (the fields in between scroll),
+# and its toolbar wraps instead of running past the edge of the card.
+if (-not (Find-Named $app $Types::Button 'Criar tarefa')) { Fail $app 'With two checklists, "Criar tarefa" went out of view.' }
+$edge = (Find-Named $app $Types::Edit 'Título da tarefa').Current.BoundingRectangle.Right
+foreach ($name in 'Quando', 'Lista', 'Prazo', 'Etiquetas', 'Subtarefas', 'Adicionar checklist') {
+    $pill = Find-All $app $Types::Button -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+    if (-not $pill) { Fail $app "No '$name' in the composer's toolbar." }
+    if ($pill.Current.BoundingRectangle.Right -gt $edge + 1) { Fail $app "'$name' runs past the composer's edge ($($pill.Current.BoundingRectangle.Right) > $edge)." }
+}
 Invoke-Button $app 'Criar tarefa'
 Save-Screenshot '15c-checklists-row'
 Show-State $app 'task with checklists'

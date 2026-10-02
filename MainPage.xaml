@@ -966,7 +966,7 @@
     <!-- Floating Pop-up Modal GUI for Task Creation -->
     <Grid
         x:Name="ComposerModal"
-        Background="#B8080C14"
+        Background="{ThemeResource ComposerModalBackdrop}"
         Canvas.ZIndex="1000"
         Tapped="ComposerBackdrop_Tapped"
         KeyDown="Composer_KeyDown"
@@ -975,8 +975,9 @@
 
         <Border
             x:Name="Composer"
-            Width="720"
-            HorizontalAlignment="Center"
+            MaxWidth="720"
+            Margin="24"
+            HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
             CornerRadius="16"
             Padding="28,26,28,22"
@@ -995,7 +996,19 @@
                 <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
             </Border.Resources>
 
-            <StackPanel Spacing="0">
+            <!-- The title, the toolbar and the buttons stay in place; what's in between scrolls when
+                 there's more of it than the window can show. -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
                 <!-- Title -->
                 <TextBox
                     x:Name="ComposerTitle"
@@ -1009,118 +1022,128 @@
                     Text="{x:Bind ViewModel.Composer.Draft.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                 <!-- Thin divider line under title -->
-                <Border Margin="0,10,0,12" Height="1" Background="{ThemeResource ComposerModalDivider}" />
+                <Border Grid.Row="1" Margin="0,10,0,12" Height="1" Background="{ThemeResource ComposerModalDivider}" />
 
-                <!-- Notes with comfortable min-height -->
-                <TextBox
-                    AcceptsReturn="True"
-                    AutomationProperties.Name="Notas"
-                    FontSize="14"
-                    MinHeight="72"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    MaxLength="10000"
-                    PlaceholderText="Notas..."
-                    Style="{StaticResource ComposerTextBox}"
-                    Text="{x:Bind ViewModel.Composer.Draft.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    TextWrapping="Wrap" />
-
-                <!-- Subtasks: draft subtasks added to the parent task -->
-                <StackPanel
-                    x:Name="ComposerSubtasks"
-                    Margin="0,10,0,4"
-                    Spacing="8"
-                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.Draft.HasSubtasksSection), Mode=OneWay}">
-                    <TextBlock Style="{StaticResource Caption}" Text="↳ SUBTAREFAS" />
-                    <ItemsControl
-                        IsTabStop="False"
-                        ItemsSource="{x:Bind ViewModel.Composer.Draft.Subtasks}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="t:DraftSubtaskItem">
-                                <Grid ColumnSpacing="8" Margin="0,3">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Ellipse
-                                        Width="14"
-                                        Height="14"
-                                        VerticalAlignment="Center"
-                                        Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
-                                        StrokeThickness="1" />
-                                    <TextBox
-                                        Grid.Column="1"
-                                        Style="{StaticResource ComposerTextBox}"
-                                        FontSize="13"
-                                        Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <Button
-                                        Grid.Column="2"
-                                        Style="{StaticResource GhostButton}"
-                                        Padding="4"
-                                        Click="RemoveComposerSubtask_Click"
-                                        ToolTipService.ToolTip="Remover subtarefa">
-                                        <FontIcon FontSize="10" Glyph="&#xE711;" />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Grid ColumnSpacing="8" Margin="0,3">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon
-                            Width="14"
-                            VerticalAlignment="Center"
-                            FontSize="11"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Glyph="&#xE710;" />
+                <!-- The scroll bar sits in the card's padding, clear of the fields. -->
+                <ScrollViewer
+                    Grid.Row="2"
+                    Margin="0,0,-18,0"
+                    Padding="0,0,18,0"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- Notes with comfortable min-height -->
                         <TextBox
-                            x:Name="NewComposerSubtask"
-                            Grid.Column="1"
-                            AutomationProperties.Name="Nova subtarefa"
-                            FontSize="13"
-                            KeyDown="NewComposerSubtask_KeyDown"
-                            MaxLength="500"
-                            PlaceholderText="Adicionar subtarefa (Enter)"
+                            AcceptsReturn="True"
+                            AutomationProperties.Name="Notas"
+                            FontSize="14"
+                            MinHeight="72"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            MaxLength="10000"
+                            PlaceholderText="Notas..."
                             Style="{StaticResource ComposerTextBox}"
-                            Text="{x:Bind ViewModel.Composer.Draft.PendingSubtask, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
-                </StackPanel>
+                            Text="{x:Bind ViewModel.Composer.Draft.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            TextWrapping="Wrap" />
 
-                <!-- Checklists: draft checklists added to the task -->
-                <StackPanel
-                    Margin="0,10,0,4"
-                    Spacing="8"
-                    Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.Composer.Draft.Checklists.Count), Mode=OneWay}">
-                    <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
-                    <ItemsControl
-                        x:Name="ComposerChecklists"
-                        IsTabStop="False"
-                        ItemTemplate="{StaticResource DraftChecklistGroupTemplate}"
-                        ItemsSource="{x:Bind ViewModel.Composer.Draft.Checklists}" />
-                </StackPanel>
+                        <!-- Subtasks: draft subtasks added to the parent task -->
+                        <StackPanel
+                            x:Name="ComposerSubtasks"
+                            Margin="0,10,0,4"
+                            Spacing="8"
+                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.Draft.HasSubtasksSection), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource Caption}" Text="↳ SUBTAREFAS" />
+                            <ItemsControl
+                                IsTabStop="False"
+                                ItemsSource="{x:Bind ViewModel.Composer.Draft.Subtasks}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="t:DraftSubtaskItem">
+                                        <Grid ColumnSpacing="8" Margin="0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Ellipse
+                                                Width="14"
+                                                Height="14"
+                                                VerticalAlignment="Center"
+                                                Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                                StrokeThickness="1" />
+                                            <TextBox
+                                                Grid.Column="1"
+                                                Style="{StaticResource ComposerTextBox}"
+                                                FontSize="13"
+                                                Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button
+                                                Grid.Column="2"
+                                                Style="{StaticResource GhostButton}"
+                                                Padding="4"
+                                                Click="RemoveComposerSubtask_Click"
+                                                ToolTipService.ToolTip="Remover subtarefa">
+                                                <FontIcon FontSize="10" Glyph="&#xE711;" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid ColumnSpacing="8" Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon
+                                    Width="14"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Glyph="&#xE710;" />
+                                <TextBox
+                                    x:Name="NewComposerSubtask"
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="Nova subtarefa"
+                                    FontSize="13"
+                                    KeyDown="NewComposerSubtask_KeyDown"
+                                    MaxLength="500"
+                                    PlaceholderText="Adicionar subtarefa (Enter)"
+                                    Style="{StaticResource ComposerTextBox}"
+                                    Text="{x:Bind ViewModel.Composer.Draft.PendingSubtask, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                        </StackPanel>
 
-                <!-- Tag chips: shown when draft has tags -->
-                <ItemsControl
-                    Margin="0,8,0,0"
-                    IsTabStop="False"
-                    ItemTemplate="{StaticResource EditTagTemplate}"
-                    ItemsSource="{x:Bind ViewModel.Composer.Draft.TagList, Mode=OneWay}"
-                    Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasTags), Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="6" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                        <!-- Checklists: draft checklists added to the task -->
+                        <StackPanel
+                            Margin="0,10,0,4"
+                            Spacing="8"
+                            Visibility="{x:Bind local:Ui.VisibleIfPositive(ViewModel.Composer.Draft.Checklists.Count), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource Caption}" Text="CHECKLISTS" />
+                            <ItemsControl
+                                x:Name="ComposerChecklists"
+                                IsTabStop="False"
+                                ItemTemplate="{StaticResource DraftChecklistGroupTemplate}"
+                                ItemsSource="{x:Bind ViewModel.Composer.Draft.Checklists}" />
+                        </StackPanel>
+
+                        <!-- Tag chips: shown when draft has tags -->
+                        <ItemsControl
+                            Margin="0,8,0,0"
+                            IsTabStop="False"
+                            ItemTemplate="{StaticResource EditTagTemplate}"
+                            ItemsSource="{x:Bind ViewModel.Composer.Draft.TagList, Mode=OneWay}"
+                            Visibility="{x:Bind local:Ui.Visible(ViewModel.Composer.HasTags), Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <local:WrapPanel HorizontalSpacing="6" VerticalSpacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- Thin divider line above toolbar -->
-                <Border Margin="0,16,0,14" Height="1" Background="{ThemeResource ComposerModalDivider}" />
+                <Border Grid.Row="3" Margin="0,16,0,14" Height="1" Background="{ThemeResource ComposerModalDivider}" />
 
-                <!-- Metadata Toolbar: compact pill capsule buttons in a single row without scrollbar -->
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <!-- Metadata Toolbar: compact pill capsule buttons, on a new line when they don't fit -->
+                <local:WrapPanel Grid.Row="4" HorizontalSpacing="6" VerticalSpacing="6">
                     <!-- Quando -->
                     <DropDownButton Style="{StaticResource SubtlePillDropDownButton}" AutomationProperties.Name="Quando">
                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -1221,7 +1244,7 @@
                                         ItemsSource="{x:Bind ViewModel.Composer.Draft.TagList, Mode=OneWay}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                                <local:WrapPanel HorizontalSpacing="6" VerticalSpacing="6" />
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
@@ -1245,7 +1268,7 @@
                         AutomationProperties.Name="Subtarefas"
                         ToolTipService.ToolTip="Adicionar subtarefas">
                         <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8FD;" />
+                            <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE762;" />
                             <TextBlock FontSize="12" Text="{x:Bind ViewModel.Composer.SubtasksLabel, Mode=OneWay}" />
                         </StackPanel>
                     </Button>
@@ -1261,13 +1284,13 @@
                             <TextBlock FontSize="12" Text="+ Checklist" />
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </local:WrapPanel>
 
                 <!-- Thin divider line above footer -->
-                <Border Margin="0,16,0,16" Height="1" Background="{ThemeResource ComposerModalDivider}" />
+                <Border Grid.Row="5" Margin="0,16,0,16" Height="1" Background="{ThemeResource ComposerModalDivider}" />
 
                 <!-- Footer: Error/Shortcuts on left, Action buttons on right -->
-                <Grid ColumnSpacing="12">
+                <Grid Grid.Row="6" ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -1311,7 +1334,7 @@
                             FontWeight="SemiBold" />
                     </StackPanel>
                 </Grid>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Grid>
