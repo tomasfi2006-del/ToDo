@@ -57,6 +57,9 @@ public sealed class ProjectData
 
     /// <summary>The area the list is in; missing when it has none.</summary>
     public Guid? AreaId { get; set; }
+
+    /// <summary>The list tints its tasks with its colour; missing when it doesn't.</summary>
+    public bool? TintTasks { get; set; }
 }
 
 public sealed class TodoData

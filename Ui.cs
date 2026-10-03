@@ -300,7 +300,22 @@ public static class ListStyleMenu
             var chosen = glyph;
             icon.Items.Add(Pick(name, new FontIcon { Glyph = glyph }, () => Set(target(), p => p.Icon = chosen)));
         }
-        return [colour, icon];
+
+        // Colours the tasks of the list itself, not only its entry in the menu. Ticked by Sync each time the menu opens.
+        var tint = new ToggleMenuFlyoutItem { Text = "Tingir as tarefas", Icon = new FontIcon { Glyph = "\uE790" }, Tag = TintTag };
+        AutomationProperties.SetName(tint, "Tingir as tarefas");
+        tint.Click += (_, _) => Set(target(), p => p.TintTasks = tint.IsChecked);
+        return [colour, icon, tint];
+    }
+
+    private const string TintTag = "tint";
+
+    /// <summary>Ticks "Tingir as tarefas" if <paramref name="project"/> has it on. Called as the menu opens.</summary>
+    public static void Sync(IEnumerable<MenuFlyoutItemBase> items, Project? project)
+    {
+        foreach (var item in items)
+            if (item is ToggleMenuFlyoutItem { Tag: TintTag } toggle)
+                toggle.IsChecked = project?.TintTasks == true;
     }
 
     private static void Set(Project? project, Action<Project> change)

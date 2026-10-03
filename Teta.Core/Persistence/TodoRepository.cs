@@ -127,6 +127,7 @@ public sealed class TodoRepository
             Color = p.Color == Project.NoColor ? null : p.Color,
             Icon = p.Icon == ProjectIcons.Default ? null : p.Icon,
             AreaId = p.AreaId,
+            TintTasks = p.TintTasks ? true : null,
         }).ToList(),
         Items = items.Select(ToData).ToList(),
     };
@@ -247,6 +248,7 @@ public sealed class TodoRepository
                 Color = ProjectIcons.ClampColor(d.Color),
                 Icon = ProjectIcons.Clamp(d.Icon),
                 AreaId = d.AreaId is { } area && areas.Contains(area) ? area : null,
+                TintTasks = d.TintTasks == true,
             });
         }
         return projects;

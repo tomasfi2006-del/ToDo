@@ -25,6 +25,10 @@ public sealed partial class Project : ObservableObject
     [ObservableProperty]
     public partial string Icon { get; set; } = ProjectIcons.Default;
 
+    /// <summary>The tasks in the list are tinted with its colour (rows, circles and list icon), wherever they show.</summary>
+    [ObservableProperty]
+    public partial bool TintTasks { get; set; }
+
     /// <summary>The area it is grouped under in the side menu, if any.</summary>
     [ObservableProperty]
     public partial Guid? AreaId { get; set; }

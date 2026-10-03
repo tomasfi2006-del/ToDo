@@ -343,9 +343,9 @@ public sealed class TodoStore
     {
         if (sender is not Project project)
             return;
-        if (e.PropertyName is not (nameof(Project.Name) or nameof(Project.Color) or nameof(Project.Icon) or nameof(Project.AreaId)))
+        if (e.PropertyName is not (nameof(Project.Name) or nameof(Project.Color) or nameof(Project.Icon) or nameof(Project.AreaId) or nameof(Project.TintTasks)))
             return;
-        if (e.PropertyName is nameof(Project.Name) or nameof(Project.Color))
+        if (e.PropertyName is nameof(Project.Name) or nameof(Project.Color) or nameof(Project.TintTasks))
             foreach (var item in _items)
                 if (item.ProjectId == project.Id)
                     Label(item);
@@ -371,7 +371,7 @@ public sealed class TodoStore
     {
         var project = FindProject(item.ProjectId);
         item.ProjectName = project?.Name ?? "";
-        item.ProjectColor = project?.Color ?? Project.NoColor;
+        item.ProjectColor = project is { TintTasks: true } ? project.Color : Project.NoColor;
     }
 
     private void ScheduleSave()

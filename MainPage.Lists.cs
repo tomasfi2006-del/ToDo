@@ -23,7 +23,11 @@ public sealed partial class MainPage
             HeaderListActions.Items.Insert(HeaderListActions.Items.Count - 1, style);
         var headerArea = new MenuFlyoutSubItem { Text = "Mover para área", Icon = new FontIcon { Glyph = "\uE80F" } };
         HeaderListActions.Items.Insert(HeaderListActions.Items.Count - 1, headerArea);
-        HeaderListActions.Opening += (_, _) => FillAreaMenu(headerArea, () => ViewModel.CurrentProject);
+        HeaderListActions.Opening += (_, _) =>
+        {
+            FillAreaMenu(headerArea, () => ViewModel.CurrentProject);
+            ListStyleMenu.Sync(HeaderListActions.Items, ViewModel.CurrentProject);
+        };
         ViewModel.Store.Areas.CollectionChanged += (_, _) => SyncListItems();
         ViewModel.Lists.CollectionChanged += (_, _) => SyncListItems();
         SyncListItems();
@@ -174,6 +178,7 @@ public sealed partial class MainPage
             ContextFlyout = ListActions(entry.Project),
         };
         Describe(item, entry);
+        StyleItem(item, entry);
         entry.PropertyChanged += OnListEntryChanged;
         AllowDrops(item);
         return item;
@@ -190,6 +195,8 @@ public sealed partial class MainPage
             return;
         }
         Describe(item, entry);
+        if (e.PropertyName is nameof(ListEntry.Icon) or nameof(ListEntry.Color))
+            StyleItem(item, entry);
         // The header of that list on screen follows too.
         if (e.PropertyName is nameof(ListEntry.Icon) or nameof(ListEntry.Color) && ViewModel.IsProjectView && ViewModel.CurrentProject == entry.Project)
         {
@@ -201,14 +208,31 @@ public sealed partial class MainPage
     // Screen readers, and the tooltip when the pane is narrow, get the name and the progress.
     private static void Describe(NavigationViewItem item, ListEntry entry)
     {
-        // Its icon, in the list's colour if it has one. (A Foreground set to null would hide the icon.)
-        var icon = new FontIcon { Glyph = entry.Icon };
-        if (ListStyleMenu.BrushOf(entry.Project) is { } brush)
-            icon.Foreground = brush;
-        item.Icon = icon;
         AutomationProperties.SetName(item, entry.Name);
         AutomationProperties.SetHelpText(item, entry.ProgressText);
         ToolTipService.SetToolTip(item, $"{entry.Name} · {entry.ProgressText}");
+    }
+
+    // The menu entry's icon, in the list's colour if it has one, and the entry itself washed with that
+    // colour. The icon is made once and changed in place, never swapped for a new one (a Foreground set
+    // to null would hide it, so without a colour the value is cleared instead).
+    private static void StyleItem(NavigationViewItem item, ListEntry entry)
+    {
+        if (item.Icon is not FontIcon icon)
+        {
+            icon = new FontIcon { FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") };
+            item.Icon = icon;
+        }
+        icon.Glyph = entry.Icon;
+        if (ListStyleMenu.BrushOf(entry.Project) is { } brush)
+            icon.Foreground = brush;
+        else
+            icon.ClearValue(IconElement.ForegroundProperty);
+
+        if (Ui.Tint(entry.Color, 22) is { } wash)
+            item.Background = wash;
+        else
+            item.ClearValue(Control.BackgroundProperty);
     }
 
     // Right-click on a list in the menu.
@@ -223,7 +247,11 @@ public sealed partial class MainPage
             menu.Items.Add(style);
         var area = new MenuFlyoutSubItem { Text = "Mover para área", Icon = new FontIcon { Glyph = "\uE80F" } };
         menu.Items.Add(area);
-        menu.Opening += (_, _) => FillAreaMenu(area, () => project);
+        menu.Opening += (_, _) =>
+        {
+            FillAreaMenu(area, () => project);
+            ListStyleMenu.Sync(menu.Items, project);
+        };
         menu.Items.Add(delete);
         return menu;
     }

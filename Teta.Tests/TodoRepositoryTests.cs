@@ -363,6 +363,19 @@ public sealed class TodoRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Whether_a_list_tints_its_tasks_survives_and_the_default_is_left_out()
+    {
+        var repo = Repository();
+        repo.Save(repo.Snapshot([], [new Project { Name = "Casa", Color = 3, TintTasks = true }, new Project { Name = "Simples" }]));
+        var text = File.ReadAllText(DataFile);
+        var loaded = Repository().Load().Projects;
+
+        Assert.True(loaded.First(p => p.Name == "Casa").TintTasks);
+        Assert.False(loaded.First(p => p.Name == "Simples").TintTasks);
+        Assert.Single(text.Split("\"TintTasks\"").Skip(1));
+    }
+
+    [Fact]
     public void A_lists_colour_and_icon_survive_and_the_defaults_are_left_out()
     {
         var repo = Repository();
