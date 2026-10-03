@@ -169,17 +169,21 @@ public sealed partial class MainPage : Page
         UpdateHeaderIcon();
     }
 
-    // The header icon of one of the user's lists has the list's colour, or the accent colour without one.
+    // The header icon of one of the user's lists has the list's colour, or the accent colour without one,
+    // and the list itself is washed with that colour, faintly.
     private void UpdateHeaderIcon()
     {
         if (!ViewModel.IsProjectView)
         {
             HeaderIcon.ClearValue(IconElement.ForegroundProperty);
+            ContentRoot.Background = null;
             return;
         }
-        HeaderIcon.Foreground = ViewModel.CurrentProject is { } project && ListStyleMenu.BrushOf(project) is { } brush
+        var project = ViewModel.CurrentProject;
+        HeaderIcon.Foreground = project is not null && ListStyleMenu.BrushOf(project) is { } brush
             ? brush
-            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+            : Ui.Res("AccentTextFillColorPrimaryBrush");
+        ContentRoot.Background = project is null ? null : Ui.Tint(project.Color, 7);
     }
 
     // Headers don't hover or take focus like task rows; every row gets a name for screen readers.

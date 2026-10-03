@@ -14,6 +14,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        App.ApplyTheme(Root);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);

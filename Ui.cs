@@ -12,6 +12,40 @@ namespace Teta;
 /// <summary>Small functions used from x:Bind in XAML.</summary>
 public static class Ui
 {
+    /// <summary>The theme the person picked in "Aparência"; Default follows Windows.</summary>
+    public static ElementTheme ThemeOverride { get; set; }
+
+    /// <summary>
+    /// A brush from the resources, for the theme on screen. The application's own lookup follows
+    /// Windows' theme, which isn't the one on screen once "Claro" or "Escuro" is picked, so then the
+    /// brush is found in that theme's dictionary.
+    /// </summary>
+    public static Brush Res(string key)
+    {
+        var resources = Application.Current.Resources;
+        if (ThemeOverride != ElementTheme.Default && (ThemeOverride == ElementTheme.Dark) != (Application.Current.RequestedTheme == ApplicationTheme.Dark)
+            && Find(resources, ThemeOverride == ElementTheme.Dark ? "Default" : "Light", key) is Brush found)
+            return found;
+        return (Brush)resources[key];
+    }
+
+    private static object? Find(ResourceDictionary dictionary, string theme, string key)
+    {
+        try
+        {
+            if (dictionary.ThemeDictionaries.TryGetValue(theme, out var themed) && themed is ResourceDictionary themes && themes.TryGetValue(key, out var value))
+                return value;
+            foreach (var merged in dictionary.MergedDictionaries)
+                if (Find(merged, theme, key) is { } deeper)
+                    return deeper;
+        }
+        catch (Exception)
+        {
+            // A dictionary that can't be searched is skipped: the caller falls back to its own lookup.
+        }
+        return null;
+    }
+
     public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility Visible(int count) => Visible(count > 0);
@@ -35,17 +69,17 @@ public static class Ui
     // The assistant's conversation: what the person says on the right, in the accent colour.
     public static HorizontalAlignment ChatAlign(bool isUser) => isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left;
 
-    public static Brush ChatBubble(bool isUser, bool isError) => (Brush)Application.Current.Resources[
-        isUser ? "AccentFillColorDefaultBrush" : isError ? "SystemFillColorCriticalBackgroundBrush" : "ControlFillColorSecondaryBrush"];
+    public static Brush ChatBubble(bool isUser, bool isError) => Res(
+        isUser ? "AccentFillColorDefaultBrush" : isError ? "SystemFillColorCriticalBackgroundBrush" : "ControlFillColorSecondaryBrush");
 
-    public static Brush ChatText(bool isUser) => (Brush)Application.Current.Resources[isUser ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush"];
+    public static Brush ChatText(bool isUser) => Res(isUser ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush");
 
     public static bool Either(bool a, bool b) => a || b;
 
     public static bool AnyOf(bool a, bool b, bool c, bool d) => a || b || c || d;
 
     /// <summary>A bar of the Logbook's chart: today's in the accent colour, the others softer.</summary>
-    public static Brush BarBrush(bool isToday) => (Brush)Application.Current.Resources[isToday ? "AccentFillColorDefaultBrush" : "ControlStrongFillColorDefaultBrush"];
+    public static Brush BarBrush(bool isToday) => Res(isToday ? "AccentFillColorDefaultBrush" : "ControlStrongFillColorDefaultBrush");
 
     /// <summary>Rows closer together ("Aparência"). The page draws the rows again when it changes.</summary>
     public static bool Compact { get; set; }
@@ -64,6 +98,35 @@ public static class Ui
 
     /// <summary>A tag colour in full, for picking one.</summary>
     public static SolidColorBrush ColorBrush(int color) => TagBrushes[TagColors.Clamp(color)];
+
+    private static readonly Dictionary<(int Color, int Percent), SolidColorBrush> Tints = [];
+
+    /// <summary>A list's colour as a faint wash (<paramref name="percent"/> opaque), for what sits in the list: it reads on light and dark alike. Null without a colour.</summary>
+    public static SolidColorBrush? Tint(int color, int percent)
+    {
+        if (color < 0 || color >= TagColors.Count)
+            return null;
+        if (!Tints.TryGetValue((color, percent), out var brush))
+        {
+            var c = TagColors.Palette[color];
+            Tints[(color, percent)] = brush = new SolidColorBrush(Windows.UI.Color.FromArgb((byte)(255 * percent / 100), c.R, c.G, c.B));
+        }
+        return brush;
+    }
+
+    /// <summary>A task row in a list that has a colour is washed with it.</summary>
+    public static Brush? RowTint(int color) => Tint(color, 12);
+
+    /// <summary>The open circle of a task: in its list's colour, or neutral.</summary>
+    public static Brush CircleBrush(int color) => ColorBrushOrNull(color) ?? Res("ControlStrongStrokeColorDefaultBrush");
+
+    /// <summary>The done circle of a task: its list's colour, or the accent.</summary>
+    public static Brush DoneBrush(int color) => ColorBrushOrNull(color) ?? Res("AccentFillColorDefaultBrush");
+
+    /// <summary>The small list icon on a row: its list's colour, or quiet grey.</summary>
+    public static Brush ListIconBrush(int color) => ColorBrushOrNull(color) ?? Res("TextFillColorTertiaryBrush");
+
+    private static SolidColorBrush? ColorBrushOrNull(int color) => color >= 0 && color < TagColors.Count ? TagBrushes[color] : null;
 
     /// <summary>What a screen reader says for a tag's × button.</summary>
     public static string RemoveTagName(string name) => $"Tirar a etiqueta {name}";
@@ -115,7 +178,7 @@ public static class Ui
     private static readonly SolidColorBrush FavoriteGold = new(Windows.UI.Color.FromArgb(255, 0xF5, 0x9E, 0x0B));
 
     public static Brush FavoriteBrush(bool isFavorite) =>
-        isFavorite ? FavoriteGold : (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"];
+        isFavorite ? FavoriteGold : Res("TextFillColorTertiaryBrush");
 
     public static string FavoriteGlyph(bool isFavorite) => isFavorite ? "\uE735" : "\uE734";
 
@@ -126,28 +189,28 @@ public static class Ui
 
     public static Brush LogbookPillBg(int currentMode, int pillMode) =>
         currentMode == pillMode
-            ? (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"]
-            : (Brush)Application.Current.Resources["SubtleFillColorTransparentBrush"];
+            ? Res("CardBackgroundFillColorDefaultBrush")
+            : Res("SubtleFillColorTransparentBrush");
 
     public static Brush LogbookPillFg(int currentMode, int pillMode) =>
         currentMode == pillMode
-            ? (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"]
-            : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            ? Res("TextFillColorPrimaryBrush")
+            : Res("TextFillColorSecondaryBrush");
 
     public static Brush ComposerWhenBrush(WhenChoice when) => when switch
     {
-        WhenChoice.Inbox => (Brush)Application.Current.Resources["TetaInboxBrush"],
-        WhenChoice.Today => (Brush)Application.Current.Resources["TetaTodayBrush"],
-        WhenChoice.Evening => (Brush)Application.Current.Resources["TetaEveningBrush"],
-        WhenChoice.Tomorrow => (Brush)Application.Current.Resources["TetaUpcomingBrush"],
-        WhenChoice.Anytime => (Brush)Application.Current.Resources["TetaAnytimeBrush"],
-        WhenChoice.Someday => (Brush)Application.Current.Resources["TetaSomedayBrush"],
-        _ => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        WhenChoice.Inbox => Res("TetaInboxBrush"),
+        WhenChoice.Today => Res("TetaTodayBrush"),
+        WhenChoice.Evening => Res("TetaEveningBrush"),
+        WhenChoice.Tomorrow => Res("TetaUpcomingBrush"),
+        WhenChoice.Anytime => Res("TetaAnytimeBrush"),
+        WhenChoice.Someday => Res("TetaSomedayBrush"),
+        _ => Res("TextFillColorSecondaryBrush"),
     };
 
     public static Brush PillHighlightBg(bool active) => active
-        ? (Brush)Application.Current.Resources["SubtleFillColorTertiaryBrush"]
-        : (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
+        ? Res("SubtleFillColorTertiaryBrush")
+        : Res("SubtleFillColorSecondaryBrush");
 
     /// <summary>The "Repetir" button of the details pane: how often, or "Não repetir".</summary>
     public static string RepeatLabel(RepeatKind repeat) => TaskRepeat.Describe(repeat);

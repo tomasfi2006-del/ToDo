@@ -150,6 +150,13 @@ public partial class TodoItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasProject))]
     public partial string ProjectName { get; set; }
 
+    /// <summary>The colour of its list (an index into <see cref="TagColors.Palette"/>), or -1 without one. The store keeps it up to date; it isn't saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProjectColor))]
+    public partial int ProjectColor { get; set; } = Project.NoColor;
+
+    public bool HasProjectColor => ProjectColor != Project.NoColor;
+
     /// <summary>Its checklists, each with a title and items, shown open on the row.</summary>
     public ObservableCollection<Checklist> Checklists { get; } = [];
 

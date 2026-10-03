@@ -23,7 +23,7 @@ public partial class App : Application
     /// <summary>All tasks, read from disk in the background at launch.</summary>
     public static TodoStore Store { get; private set; } = null!;
 
-    /// <summary>How the app looks (settings.json): density now, theme and accent from the next start.</summary>
+    /// <summary>How the app looks (settings.json): density, theme and accent, all applied at once.</summary>
     public static AppSettings Settings { get; private set; } = new();
 
     /// <summary>Where settings.json lives.</summary>
@@ -63,17 +63,16 @@ public partial class App : Application
         _ = Reminders.StartAsync();
     }
 
-    // Theme and accent colour can only be set before the first window, so they take effect at the next start.
+    // The accent is set before the first window; theme and accent can also be changed while the app runs
+    // (see ApplyAppearance), so "Aparência" takes effect at once.
     private void ApplySettings()
     {
         Settings = AppSettings.Load(SettingsPath);
         Ui.Compact = Settings.Compact;
+        Ui.ThemeOverride = ThemeOf(Settings);
         try
         {
-            if (Settings.Theme != ThemeChoice.System)
-                RequestedTheme = Settings.Theme == ThemeChoice.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
-            if (Settings.Accent is >= 0 && Settings.Accent < TagColors.Count)
-                SetAccent(TagColors.Palette[Settings.Accent]);
+            SetAccent(Settings.Accent);
         }
         catch (Exception)
         {
@@ -81,16 +80,65 @@ public partial class App : Application
         }
     }
 
-    // The accent and its lighter and darker shades, which the controls take their states from.
-    private void SetAccent(Rgb accent)
+    private static ElementTheme ThemeOf(AppSettings settings) => settings.Theme switch
     {
+        ThemeChoice.Dark => ElementTheme.Dark,
+        ThemeChoice.Light => ElementTheme.Light,
+        _ => ElementTheme.Default,
+    };
+
+    /// <summary>Gives the window's content the chosen theme (the system's own for "Do Windows"). The window calls it as it opens.</summary>
+    public static void ApplyTheme(FrameworkElement root)
+    {
+        Ui.ThemeOverride = ThemeOf(Settings);
+        root.RequestedTheme = Ui.ThemeOverride;
+    }
+
+    /// <summary>Puts the theme and accent colour in <see cref="Settings"/> on screen now, without a restart.</summary>
+    public static void ApplyAppearance()
+    {
+        try
+        {
+            SetAccent(Settings.Accent);
+            if (Window?.Content is not FrameworkElement root)
+                return;
+            ApplyTheme(root);
+            // Brushes already made keep the old accent until the theme is worked out again: flip it and back.
+            var theme = root.RequestedTheme;
+            root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            root.RequestedTheme = theme;
+        }
+        catch (Exception)
+        {
+            // The choice is kept; the next start applies it.
+        }
+    }
+
+    private static readonly string[] AccentKeys =
+    [
+        "SystemAccentColor", "SystemAccentColorLight1", "SystemAccentColorLight2", "SystemAccentColorLight3",
+        "SystemAccentColorDark1", "SystemAccentColorDark2", "SystemAccentColorDark3",
+    ];
+
+    // The accent and its lighter and darker shades, which the controls take their states from.
+    // No colour (-1) takes our own off, so Windows' accent shows again.
+    private static void SetAccent(int index)
+    {
+        var resources = Current.Resources;
+        if (index < 0 || index >= TagColors.Count)
+        {
+            foreach (var key in AccentKeys)
+                resources.Remove(key);
+            return;
+        }
+
         static Windows.UI.Color Mix(Rgb from, byte to, double amount) => Windows.UI.Color.FromArgb(
             255,
             (byte)(from.R + (to - from.R) * amount),
             (byte)(from.G + (to - from.G) * amount),
             (byte)(from.B + (to - from.B) * amount));
 
-        var resources = Resources;
+        var accent = TagColors.Palette[index];
         resources["SystemAccentColor"] = Windows.UI.Color.FromArgb(255, accent.R, accent.G, accent.B);
         resources["SystemAccentColorLight1"] = Mix(accent, 255, 0.2);
         resources["SystemAccentColorLight2"] = Mix(accent, 255, 0.4);

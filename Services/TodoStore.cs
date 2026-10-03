@@ -103,7 +103,7 @@ public sealed class TodoStore
     {
         if (!IsReady)
             throw new InvalidOperationException("Tasks can't be added before the data file is read.");
-        item.ProjectName = NameOf(item.ProjectId);
+        Label(item);
         // New tasks go to the end of their list.
         if (item.Order == 0)
             item.Order = TaskOrder.Last(_items);
@@ -276,7 +276,7 @@ public sealed class TodoStore
         }
         foreach (var item in result.Items)
         {
-            item.ProjectName = NameOf(item.ProjectId);
+            Label(item);
             item.PropertyChanged += OnItemPropertyChanged;
         }
         _items.AddRange(result.Items);
@@ -296,7 +296,7 @@ public sealed class TodoStore
             return;
         if (e.PropertyName == nameof(TodoItem.ProjectId))
         {
-            item.ProjectName = NameOf(item.ProjectId);
+            Label(item);
             Subtasks.FollowList(_items, item);
             HeadingOps.Tidy(item, Headings);
         }
@@ -343,12 +343,12 @@ public sealed class TodoStore
     {
         if (sender is not Project project)
             return;
-        if (e.PropertyName == nameof(Project.Name))
+        if (e.PropertyName is not (nameof(Project.Name) or nameof(Project.Color) or nameof(Project.Icon) or nameof(Project.AreaId)))
+            return;
+        if (e.PropertyName is nameof(Project.Name) or nameof(Project.Color))
             foreach (var item in _items)
                 if (item.ProjectId == project.Id)
-                    item.ProjectName = project.Name;
-        else if (e.PropertyName is not (nameof(Project.Color) or nameof(Project.Icon) or nameof(Project.AreaId)))
-            return;
+                    Label(item);
         ScheduleSave();
     }
 
@@ -366,7 +366,13 @@ public sealed class TodoStore
         HeadingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private string NameOf(Guid? projectId) => FindProject(projectId)?.Name ?? "";
+    // What a row shows of its list: the name and the colour.
+    private void Label(TodoItem item)
+    {
+        var project = FindProject(item.ProjectId);
+        item.ProjectName = project?.Name ?? "";
+        item.ProjectColor = project?.Color ?? Project.NoColor;
+    }
 
     private void ScheduleSave()
     {

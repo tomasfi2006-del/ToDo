@@ -201,8 +201,11 @@ public sealed partial class MainPage
     // Screen readers, and the tooltip when the pane is narrow, get the name and the progress.
     private static void Describe(NavigationViewItem item, ListEntry entry)
     {
-        // Its icon, in the list's colour if it has one.
-        item.Icon = new FontIcon { Glyph = entry.Icon, Foreground = ListStyleMenu.BrushOf(entry.Project) };
+        // Its icon, in the list's colour if it has one. (A Foreground set to null would hide the icon.)
+        var icon = new FontIcon { Glyph = entry.Icon };
+        if (ListStyleMenu.BrushOf(entry.Project) is { } brush)
+            icon.Foreground = brush;
+        item.Icon = icon;
         AutomationProperties.SetName(item, entry.Name);
         AutomationProperties.SetHelpText(item, entry.ProgressText);
         ToolTipService.SetToolTip(item, $"{entry.Name} · {entry.ProgressText}");

@@ -314,6 +314,8 @@ public static class Dialogs
         try
         {
             dialog.Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"];
+            // A dialog sits outside the window's content: it takes the theme picked in "Aparência" itself.
+            dialog.RequestedTheme = Ui.ThemeOverride;
             return await dialog.ShowAsync();
         }
         finally

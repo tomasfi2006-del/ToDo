@@ -6,7 +6,7 @@ using Teta.Persistence;
 
 namespace Teta;
 
-// "Aparência": row density (now), and the theme and accent colour (when the app next starts).
+// "Aparência": row density, theme and accent colour, all shown at once.
 public sealed partial class MainPage
 {
     private async Task ShowAppearanceAsync()
@@ -26,19 +26,11 @@ public sealed partial class MainPage
         AutomationProperties.SetName(accent, "Cor de destaque");
         accent.SelectedIndex = settings.Accent + 1;
 
-        var note = new TextBlock
-        {
-            Text = "O tema e a cor de destaque mudam quando abrires a app outra vez.",
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 12,
-        };
-
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = "Aparência",
-            Content = new StackPanel { MinWidth = 320, Spacing = 16, Children = { density, theme, accent, note } },
+            Content = new StackPanel { MinWidth = 320, Spacing = 16, Children = { density, theme, accent } },
             PrimaryButtonText = "Guardar",
             CloseButtonText = "Cancelar",
             DefaultButton = ContentDialogButton.Primary,
@@ -52,11 +44,10 @@ public sealed partial class MainPage
         settings.Compact = compact;
         settings.Save(App.SettingsPath);
 
-        // The density is shown at once; the rows are drawn again to take it.
-        if (Ui.Compact != compact)
-        {
-            Ui.Compact = compact;
-            ViewModel.RebuildRows();
-        }
+        // All of it is shown at once; the rows are drawn again to take the density and the theme.
+        Ui.Compact = compact;
+        App.ApplyAppearance();
+        ViewModel.RebuildRows();
+        UpdateHeaderIcon();
     }
 }
