@@ -169,8 +169,11 @@ function Set-Value($element, [string] $value) {
 }
 
 # Side menu entries are list items too.
+# On a short screen the menu scrolls (the footer keeps its place), so an entry may be out of view.
 function Find-Nav([System.Diagnostics.Process] $p, [string] $name) {
-    Find-All $p $Types::ListItem | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+    $item = Find-All $p $Types::ListItem | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+    if (-not $item) { $item = Find-All $p $Types::ListItem -Offscreen | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1 }
+    $item
 }
 
 # The search box's text field, inside the title bar's AutoSuggestBox.
