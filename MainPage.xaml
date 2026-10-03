@@ -727,6 +727,15 @@
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <NavigationViewItem
+                x:Name="AssistantItem"
+                Content="Assistente"
+                SelectsOnInvoked="False"
+                ToolTipService.ToolTip="Criar tarefas a partir de texto e perguntar sobre as tuas tarefas">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE8BD;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem
                 x:Name="AppearanceItem"
                 Content="Aparência"
                 SelectsOnInvoked="False"

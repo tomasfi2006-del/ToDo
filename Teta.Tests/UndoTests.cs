@@ -30,6 +30,35 @@ public class UndoTests
     }
 
     [Fact]
+    public void Undoing_a_creation_puts_the_new_tasks_in_the_trash()
+    {
+        var made = Task("made");
+        var stack = new UndoStack();
+        stack.RememberCreated("Tarefas criadas.", [made], Now);
+
+        Assert.False(made.IsTrashed);
+        Assert.Equal("Tarefas criadas.", stack.UndoLatest()?.Label);
+        Assert.True(made.IsTrashed);
+        Assert.Equal(Now, made.TrashedAt);
+    }
+
+    [Fact]
+    public void Undoing_a_creation_also_restores_what_was_changed_with_it()
+    {
+        var old = Task("old");
+        var made = Task("made");
+        var stack = new UndoStack();
+        var before = new[] { TaskSnapshot.Of(old) };
+        old.SetDone(true, Now);
+        stack.RememberCreated("Mudanças do assistente.", [made], Now, before);
+
+        stack.UndoLatest();
+
+        Assert.False(old.IsDone);
+        Assert.True(made.IsTrashed);
+    }
+
+    [Fact]
     public void Undoing_a_move_restores_the_day_the_deadline_and_the_place()
     {
         var item = Task();

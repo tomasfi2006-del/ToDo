@@ -23,6 +23,20 @@ public sealed class AppSettings
 
     public const int NoAccent = -1;
 
+    /// <summary>The Gemini key, encrypted for this Windows account (base64). Never written in the clear.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantKeyProtected { get; set; }
+
+    /// <summary>
+    /// A key typed by hand into settings.json. The app reads it, keeps it encrypted in
+    /// <see cref="AssistantKeyProtected"/> from then on, and takes it out of the file.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantKey { get; set; }
+
+    /// <summary>The person agreed to their tasks' titles, days and lists being sent to Google when they ask the assistant.</summary>
+    public bool AssistantConsent { get; set; }
+
     /// <summary>Reads the file; the defaults if it isn't there or can't be read. Values out of range are put right.</summary>
     public static AppSettings Load(string path)
     {

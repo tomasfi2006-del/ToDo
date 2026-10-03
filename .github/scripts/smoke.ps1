@@ -913,6 +913,121 @@ if (-not $run.RemindedAt) {
     exit 1
 }
 
+# 13. The assistant, against a fake Gemini on this machine (the app takes its address from
+# TETA_ASSISTANT_URL). First without a key: the pane asks for it. Then with a key typed into
+# settings.json, which the app takes up, encrypts and asks the person to agree to; a sentence
+# becomes an offer, "Aceitar" makes the task, and "Desfazer" takes it back.
+$port = 18765
+$assistantRequest = Join-Path $Out 'assistant-request.json'
+Remove-Item $assistantRequest -ErrorAction SilentlyContinue
+$fake = Start-Job -ArgumentList $port, $assistantRequest -ScriptBlock {
+    param($port, $file)
+    $listener = [System.Net.HttpListener]::new()
+    $listener.Prefixes.Add("http://127.0.0.1:$port/")
+    $listener.Start()
+    while ($true) {
+        $context = $listener.GetContext()
+        $body = [System.IO.StreamReader]::new($context.Request.InputStream, [System.Text.Encoding]::UTF8).ReadToEnd()
+        @{ Path = $context.Request.Url.AbsolutePath; Key = $context.Request.Headers['x-goog-api-key']; Body = $body } |
+            ConvertTo-Json | Set-Content -Path $file -Encoding utf8NoBOM
+        $answer = @{
+            reply = 'Vou criar uma tarefa.'
+            tasks = @(@{ title = 'Ligar a avo'; when = 'Tomorrow'; tags = @('familia'); subtasks = @('Ver o que ela precisa') })
+            actions = @()
+        } | ConvertTo-Json -Depth 6 -Compress
+        $payload = @{ candidates = @(@{ content = @{ role = 'model'; parts = @(@{ text = $answer }) } }) } | ConvertTo-Json -Depth 8 -Compress
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
+        $context.Response.ContentType = 'application/json'
+        $context.Response.ContentLength64 = $bytes.Length
+        $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+        $context.Response.Close()
+    }
+}
+Start-Sleep -Seconds 2
+$env:TETA_ASSISTANT_URL = "http://127.0.0.1:$port"
+
+# 13a. No key yet: "Assistente" opens a pane that asks for it.
+$app = Start-App
+Invoke-Element $app (Find-Nav $app 'Assistente')
+Start-Sleep -Seconds 1
+Save-Screenshot '17a-assistant-key'
+Show-State $app 'assistant asks for the key'
+if (-not (Find-Named $app $Types::Edit 'Chave da API do Gemini') -or -not (Find-Named $app $Types::Button 'Guardar a chave')) {
+    Fail $app 'The assistant pane did not ask for the API key.'
+}
+Stop-App $app
+
+# 13b. A key typed into the file: the pane asks for the person's agreement, then takes questions.
+$settingsFile = Join-Path $dataDir 'settings.json'
+$settings = Get-Content $settingsFile -Raw | ConvertFrom-Json
+$settings | Add-Member -NotePropertyName AssistantKey -NotePropertyValue 'test-key-0123456789' -Force
+Set-Content -Path $settingsFile -Value ($settings | ConvertTo-Json) -Encoding utf8NoBOM -NoNewline
+
+$app = Start-App
+Invoke-Element $app (Find-Nav $app 'Assistente')
+Start-Sleep -Seconds 1
+Save-Screenshot '17b-assistant-consent'
+if (-not (Find-Named $app $Types::Button 'Aceito')) { Fail $app 'The assistant did not ask for the person''s agreement before the first question.' }
+Invoke-Button $app 'Aceito'
+
+function Ask-Assistant([System.Diagnostics.Process] $p, [string] $text) {
+    $box = Find-Named $p $Types::Edit 'Mensagem para o assistente'
+    if (-not $box) { Fail $p 'The assistant has no box for a message.' }
+    Set-Value $box $text
+    Invoke-Button $p 'Enviar'
+    for ($i = 0; $i -lt 30 -and -not (Find-Named $p $Types::Button 'Aceitar'); $i++) { Start-Sleep -Milliseconds 500 }
+    if (-not (Find-Named $p $Types::Button 'Aceitar')) {
+        Show-State $p 'no offer from the assistant'
+        Fail $p 'The assistant''s offer ("Aceitar") did not show.'
+    }
+}
+
+Ask-Assistant $app 'amanha ligar a avo'
+Save-Screenshot '17c-assistant-offer'
+Show-State $app 'assistant offer'
+if (-not (Find-All $app $Types::Text | Where-Object { $_.Current.Name -like '*Ligar a avo*' })) { Fail $app 'The offer does not say what task it would create.' }
+Invoke-Button $app 'Aceitar'
+if (-not (Find-All $app $Types::Text | Where-Object { $_.Current.Name -eq 'Tarefa criada.' })) { Fail $app 'Accepting the offer did not say the task was created.' }
+Save-Screenshot '17d-assistant-accepted'
+
+# Undo takes the task back (into the trash); a second question makes it again.
+$undo = Find-Named $app $Types::Button 'Desfazer'
+if ($undo) { Invoke-Button $app 'Desfazer'; $script:undone = $true } else { Write-Host '::warning::No "Desfazer" button on the notice after accepting.' }
+Ask-Assistant $app 'amanha ligar a avo outra vez'
+Invoke-Button $app 'Aceitar'
+Stop-App $app
+Remove-Item Env:\TETA_ASSISTANT_URL
+Stop-Job $fake
+Remove-Job $fake -Force
+
+if (-not (Test-Path $assistantRequest)) { Write-Host '::error::The assistant never reached the fake Gemini.'; exit 1 }
+$request = Get-Content $assistantRequest -Raw | ConvertFrom-Json
+if ($request.Key -ne 'test-key-0123456789' -or $request.Path -ne '/models/gemini-2.5-flash-lite:generateContent') {
+    Write-Host "::error::The request to Gemini was wrong (key '$($request.Key)', path '$($request.Path)')."
+    exit 1
+}
+if ($request.Body -notlike '*Regar plantas*' -or $request.Body -notlike '*ligar a avo*') {
+    Write-Host '::error::The request to Gemini lacked the message or the summary of the tasks.'
+    exit 1
+}
+$saved = Get-Content $settingsFile -Raw
+if ($saved -like '*test-key-0123456789*' -or -not (($saved | ConvertFrom-Json).AssistantKeyProtected) -or -not (($saved | ConvertFrom-Json).AssistantConsent)) {
+    Write-Host '::error::The key was not stored encrypted, or the agreement was not kept, in settings.json.'
+    exit 1
+}
+$made = @(((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object Title -eq 'Ligar a avo')
+$open = @($made | Where-Object { -not $_.IsTrashed })
+if ($open.Count -lt 1 -or -not $open[0].ScheduledDate -or $open[0].Tags -notlike '*familia*') {
+    Write-Host "::error::The assistant's task was not saved as offered (found $($made.Count), open $($open.Count))."
+    exit 1
+}
+if ($script:undone -and ($made | Where-Object IsTrashed).Count -lt 1) {
+    Write-Host '::error::Undoing the assistant''s task did not put it in the trash.'
+    exit 1
+}
+$children = @(((Get-Content $dataFile -Raw) | ConvertFrom-Json).Items | Where-Object { $_.Title -eq 'Ver o que ela precisa' -and $_.ParentId -eq $open[0].Id })
+if ($children.Count -ne 1) { Write-Host '::error::The offered subtask was not saved under the new task.'; exit 1 }
+
 if ($script:overlaps -gt 0) {
     Write-Host "::error::$($script:overlaps) overlapping element(s)."
     exit 1

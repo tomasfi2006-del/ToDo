@@ -58,6 +58,21 @@ public sealed class UndoStack
         return entry;
     }
 
+    /// <summary>
+    /// Remembers that <paramref name="created"/> were just made: undoing puts them in the trash, the
+    /// only way a change here can take a task away. <paramref name="before"/> are tasks changed
+    /// along with it (taken before the change), put back too.
+    /// </summary>
+    public UndoEntry RememberCreated(string label, IEnumerable<TodoItem> created, DateTimeOffset now, IEnumerable<TaskSnapshot>? before = null)
+    {
+        var snapshots = (before ?? []).Concat(created.Distinct().Select(i => TaskSnapshot.Of(i) with { IsTrashed = true, TrashedAt = now })).ToList();
+        var entry = new UndoEntry(label, snapshots);
+        _entries.Add(entry);
+        if (_entries.Count > Capacity)
+            _entries.RemoveAt(0);
+        return entry;
+    }
+
     /// <summary>Puts the tasks of <paramref name="entry"/> back as they were; false if it was already undone or fell off.</summary>
     public bool Undo(UndoEntry entry)
     {

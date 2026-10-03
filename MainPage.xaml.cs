@@ -25,6 +25,7 @@ public sealed partial class MainPage : Page
     private readonly DispatcherQueueTimer _warmUpTimer;
     private TaskDetailsPane? _details;
     private BulkPane? _bulk;
+    private AssistantPane? _assistant;
 
     public MainViewModel ViewModel { get; } = new(App.Store);
 
@@ -69,6 +70,9 @@ public sealed partial class MainPage : Page
                 case nameof(MainViewModel.SelectionCount):
                     if (ViewModel.SelectionCount == 0 && TaskList.SelectedItems.Count > 1)
                         TaskList.SelectedItem = null;
+                    // Two or more tasks selected: the pane for them takes the place.
+                    if (ViewModel.IsMultiSelect)
+                        ViewModel.IsAssistantOpen = false;
                     ArrangePanes();
                     break;
                 case nameof(MainViewModel.IsNoticeOpen) when ViewModel.IsNoticeOpen:
@@ -112,6 +116,8 @@ public sealed partial class MainPage : Page
     {
         if (ReferenceEquals(args.InvokedItemContainer, NewListItem))
             _ = NewListAsync(open: true);
+        else if (ReferenceEquals(args.InvokedItemContainer, AssistantItem))
+            ToggleAssistant();
         else if (ReferenceEquals(args.InvokedItemContainer, AppearanceItem))
             _ = ShowAppearanceAsync();
         else if (ReferenceEquals(args.InvokedItemContainer, TagsItem))
@@ -236,9 +242,51 @@ public sealed partial class MainPage : Page
         return _bulk;
     }
 
+    // The menu's "Assistente" opens the pane, or closes it if it's open. It takes the details
+    // pane's place, so the task open there is closed first.
+    private void ToggleAssistant()
+    {
+        if (ViewModel.IsAssistantOpen)
+        {
+            CloseAssistant();
+            return;
+        }
+        ViewModel.Editor.Close();
+        ViewModel.ClearSelection();
+        EnsureAssistant();
+        ViewModel.IsAssistantOpen = true;
+        ArrangePanes();
+        // After the pane is on screen, so the box can take the focus.
+        DispatcherQueue.TryEnqueue(() => _assistant?.FocusInput());
+    }
+
+    private void CloseAssistant()
+    {
+        ViewModel.IsAssistantOpen = false;
+        ArrangePanes();
+        NewTaskButton.Focus(FocusState.Programmatic);
+    }
+
+    private AssistantPane EnsureAssistant()
+    {
+        if (_assistant is null)
+        {
+            _assistant = new AssistantPane(ViewModel)
+            {
+                Visibility = Visibility.Collapsed,
+                Close = CloseAssistant,
+            };
+            ContentRoot.Children.Add(_assistant);
+        }
+        return _assistant;
+    }
+
     private void OnEditorOpenChanged()
     {
         var hadFocus = _details is not null && Contains(_details, FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
+        // A task opened in the pane takes the assistant's place.
+        if (ViewModel.Editor.IsOpen)
+            ViewModel.IsAssistantOpen = false;
         ArrangePanes();
         // Closing for a selection of several tasks keeps that selection.
         if (ViewModel.Editor.IsOpen || ViewModel.IsMultiSelect)
@@ -278,10 +326,12 @@ public sealed partial class MainPage : Page
     {
         var bulk = ViewModel.IsMultiSelect && _bulk is not null;
         var details = !bulk && ViewModel.Editor.IsOpen && _details is not null;
+        var assistant = ViewModel.IsAssistantOpen && _assistant is not null;
         var narrow = ContentRoot.ActualWidth < SideBySideWidth;
         Place(_details, details, narrow);
         Place(_bulk, bulk, narrow);
-        ListArea.Visibility = Ui.Visible(!((details || bulk) && narrow));
+        Place(_assistant, assistant, narrow);
+        ListArea.Visibility = Ui.Visible(!((details || bulk || assistant) && narrow));
     }
 
     private static void Place(FrameworkElement? pane, bool open, bool narrow)

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Teta.AssistantPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Teta"
+    xmlns:vm="using:Teta.ViewModels">
+
+    <!-- On the right of the list: the assistant, which makes tasks from what is said and answers about the ones there are. -->
+    <Grid
+        Background="{ThemeResource LayerFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+        BorderThickness="1,0,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Padding="20,12,12,4">
+            <TextBlock
+                VerticalAlignment="Center"
+                FontSize="18"
+                FontWeight="SemiBold"
+                Text="Assistente" />
+            <StackPanel
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="2">
+                <Button
+                    x:Name="MoreButton"
+                    AutomationProperties.Name="Mais opções do assistente"
+                    Style="{StaticResource GhostButton}"
+                    ToolTipService.ToolTip="Mais opções"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.HasKey), Mode=OneWay}">
+                    <FontIcon FontSize="12" Glyph="&#xE712;" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Click="NewConversation_Click" Text="Nova conversa" />
+                            <MenuFlyoutItem Click="ForgetKey_Click" Text="Tirar a chave da API" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button
+                    AutomationProperties.Name="Fechar o assistente"
+                    Click="Close_Click"
+                    Style="{StaticResource GhostButton}"
+                    ToolTipService.ToolTip="Fechar o assistente">
+                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Before the first use: the key, then the person's agreement. -->
+        <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="{x:Bind local:Ui.Visible(ViewModel.NeedsKey), Mode=OneWay}">
+            <StackPanel Padding="20,8,20,20" Spacing="12">
+                <TextBlock
+                    Text="Diz-lhe o que tens para fazer e ele cria as tarefas; pergunta-lhe o que tens em atraso ou pede-lhe para reorganizar. Usa o Gemini 2.5 Flash Lite, da Google."
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="Precisa de uma chave da API do Gemini (grátis em aistudio.google.com/apikey). Fica guardada cifrada, só para a tua conta do Windows."
+                    TextWrapping="Wrap" />
+                <PasswordBox
+                    x:Name="KeyBox"
+                    AutomationProperties.Name="Chave da API do Gemini"
+                    Header="Chave da API do Gemini"
+                    KeyDown="KeyBox_KeyDown" />
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind ViewModel.KeyError, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind local:Ui.VisibleIf(ViewModel.KeyError), Mode=OneWay}" />
+                <Button
+                    AutomationProperties.Name="Guardar a chave"
+                    Click="SaveKey_Click"
+                    Content="Guardar a chave"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="{x:Bind local:Ui.Visible(ViewModel.NeedsConsent), Mode=OneWay}">
+            <StackPanel Padding="20,8,20,20" Spacing="12">
+                <TextBlock
+                    Text="Antes de começar: quando lhe pedires alguma coisa, a app envia à Google o que escreveste e um resumo das tuas tarefas abertas (títulos, dias, listas e etiquetas, até 200 tarefas). As notas e as subtarefas não vão."
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="Nada é alterado sem carregares em Aceitar, e Ctrl+Z desfaz."
+                    TextWrapping="Wrap" />
+                <Button
+                    AutomationProperties.Name="Aceito"
+                    Click="Consent_Click"
+                    Content="Aceito"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- The conversation. -->
+        <ScrollViewer
+            x:Name="MessageScroll"
+            Grid.Row="1"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="{x:Bind local:Ui.Visible(ViewModel.IsChatting), Mode=OneWay}">
+            <StackPanel Padding="20,8,20,12">
+                <TextBlock
+                    Margin="0,0,0,8"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="Experimenta: «amanhã ligar à avó às 18h e comprar pão», «o que tenho em atraso?» ou «passa o que está em atraso para amanhã»."
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.IsEmpty), Mode=OneWay}" />
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Messages}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AssistantMessage">
+                            <StackPanel Margin="0,0,0,12" HorizontalAlignment="{x:Bind local:Ui.ChatAlign(IsUser)}">
+                                <Border
+                                    MaxWidth="320"
+                                    Padding="12,8"
+                                    HorizontalAlignment="{x:Bind local:Ui.ChatAlign(IsUser)}"
+                                    Background="{x:Bind local:Ui.ChatBubble(IsUser, IsError)}"
+                                    CornerRadius="10"
+                                    Visibility="{x:Bind local:Ui.Visible(HasText)}">
+                                    <TextBlock
+                                        Foreground="{x:Bind local:Ui.ChatText(IsUser)}"
+                                        IsTextSelectionEnabled="True"
+                                        Text="{x:Bind Text}"
+                                        TextWrapping="Wrap" />
+                                </Border>
+                                <Border
+                                    Margin="0,6,0,0"
+                                    Padding="12"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Visibility="{x:Bind local:Ui.Visible(IsOpen), Mode=OneWay}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock FontWeight="SemiBold" Text="Propõe-te:" />
+                                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Offers}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock
+                                                        Margin="0,0,0,4"
+                                                        Text="{x:Bind}"
+                                                        TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button
+                                                AutomationProperties.Name="Aceitar"
+                                                Click="Accept_Click"
+                                                Content="Aceitar"
+                                                Style="{StaticResource AccentButtonStyle}" />
+                                            <Button
+                                                AutomationProperties.Name="Ignorar"
+                                                Click="Ignore_Click"
+                                                Content="Ignorar" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock
+                                    Margin="2,4,0,0"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind Outcome, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Ui.VisibleIf(Outcome), Mode=OneWay}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{x:Bind local:Ui.Visible(ViewModel.IsBusy), Mode=OneWay}">
+                    <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                    <TextBlock Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text="A pensar…" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid
+            Grid.Row="2"
+            Padding="16,8,16,16"
+            ColumnSpacing="8"
+            Visibility="{x:Bind local:Ui.Visible(ViewModel.IsChatting), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="InputBox"
+                MaxHeight="120"
+                AcceptsReturn="True"
+                AutomationProperties.Name="Mensagem para o assistente"
+                PlaceholderText="Escreve aqui (Enter envia, Shift+Enter muda de linha)"
+                PreviewKeyDown="Input_PreviewKeyDown"
+                Text="{x:Bind ViewModel.Input, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextWrapping="Wrap" />
+            <Button
+                Grid.Column="1"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="Enviar"
+                Click="Send_Click"
+                IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}"
+                Style="{StaticResource AccentButtonStyle}"
+                ToolTipService.ToolTip="Enviar">
+                <FontIcon FontSize="14" Glyph="&#xE724;" />
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

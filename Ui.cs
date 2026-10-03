@@ -32,6 +32,14 @@ public static class Ui
 
     public static bool Not(bool value) => !value;
 
+    // The assistant's conversation: what the person says on the right, in the accent colour.
+    public static HorizontalAlignment ChatAlign(bool isUser) => isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+
+    public static Brush ChatBubble(bool isUser, bool isError) => (Brush)Application.Current.Resources[
+        isUser ? "AccentFillColorDefaultBrush" : isError ? "SystemFillColorCriticalBackgroundBrush" : "ControlFillColorSecondaryBrush"];
+
+    public static Brush ChatText(bool isUser) => (Brush)Application.Current.Resources[isUser ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush"];
+
     public static bool Either(bool a, bool b) => a || b;
 
     public static bool AnyOf(bool a, bool b, bool c, bool d) => a || b || c || d;

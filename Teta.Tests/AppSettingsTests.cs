@@ -51,4 +51,25 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(ThemeChoice.System, odd.Theme);
         Assert.Equal(AppSettings.NoAccent, odd.Accent);
     }
+
+    [Fact]
+    public void The_assistant_choices_survive_and_an_empty_key_is_not_written()
+    {
+        new AppSettings { AssistantKeyProtected = "abc", AssistantConsent = true }.Save(File_);
+        var loaded = AppSettings.Load(File_);
+
+        Assert.Equal("abc", loaded.AssistantKeyProtected);
+        Assert.True(loaded.AssistantConsent);
+        Assert.Null(loaded.AssistantKey);
+        Assert.DoesNotContain("\"AssistantKey\"", File.ReadAllText(File_));
+    }
+
+    [Fact]
+    public void A_key_typed_into_the_file_is_read()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(File_, """{"AssistantKey":"AIza-test"}""");
+
+        Assert.Equal("AIza-test", AppSettings.Load(File_).AssistantKey);
+    }
 }
